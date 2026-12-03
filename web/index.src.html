@@ -434,7 +434,7 @@ function homeView() {
   const faynos = all.filter((it) => it.store === "fayno").sort((a, b) => disc(b) - disc(a));
   return `<div class="view">
     <section class="hero">
-      <div><h2>Вигода дня</h2><p>Ціни Сільпо (Умань), АТБ (Жашків) і акції Фаїно в одному місці.</p></div>
+      <div><h2>Вигода дня</h2><p>Ціни Сільпо (доставка НП), АТБ (Жашків) і акції Фаїно в одному місці.</p></div>
       <div class="stats"><div><b>${all.length.toLocaleString("uk-UA")}</b><span>товарів</span></div><div><b>${deals.length.toLocaleString("uk-UA")}</b><span>зі знижкою</span></div><div><b>${Math.round(saving / Math.max(deals.length, 1))} ₴</b><span>середня знижка</span></div></div>
     </section>
     <div class="sec">${filters()}</div>
@@ -715,20 +715,29 @@ window.addEventListener("hashchange", () => { closeSheet(); go(location.hash.sli
   state.deliveryOnly = !!p.deliveryOnly; state.off = new Set(p.off || []); state.sort = p.sort || "price";
   basket = store.get("basket", {}); fav = new Set(store.get("fav", []));
   state.route = ROUTES.includes(location.hash.slice(1)) ? location.hash.slice(1) : "home";
+  let text = null;
+  for (let a = 0; a < 3 && !text; a++) {
+    try {
+      const res = await fetch("prices.json?t=" + Date.now(), { cache: "no-store" });
+      if (!res.ok) throw new Error(res.status);
+      text = await res.text();
+      JSON.parse(text);
+      try { (await caches.open("deshevshe-data")).put("prices.json", new Response(text, { headers: { "Content-Type": "application/json" } })); } catch (e) {}
+    } catch (err) { text = null; $("prog").style.width = (30 + a * 30) + "%"; await new Promise((r) => setTimeout(r, 1500 * (a + 1))); }
+  }
+  let offline = false;
+  if (!text) { try { const r = await (await caches.open("deshevshe-data")).match("prices.json"); if (r) { text = await r.text(); offline = true; } } catch (e) {} }
   try {
-    const res = await fetch("prices.json", { cache: "no-cache" });
-    if (!res.ok) throw new Error(res.status);
-    const reader = res.body.getReader(); const chunks = []; let got = 0;
-    for (;;) { const { done, value } = await reader.read(); if (done) break; chunks.push(value); got += value.length; $("prog").style.width = Math.min(95, got / 30000) + "%"; }
-    DATA = JSON.parse(new TextDecoder().decode(await new Blob(chunks).arrayBuffer()));
+    if (!text) throw new Error("no data");
+    DATA = JSON.parse(text);
     ITEMS = DATA.items;
     ITEMS.forEach((it, i) => { it.i = i; it.key = it.store + "|" + it.url; BYKEY.set(it.key, it); });
     prepare();
     const d = new Date(DATA.updated);
-    $("updated").textContent = `Оновлено ${d.toLocaleDateString("uk-UA", { day: "numeric", month: "long" })}, ${d.toLocaleTimeString("uk-UA", { hour: "2-digit", minute: "2-digit" })}`;
+    $("updated").textContent = (offline ? "Без мережі · " : "") + `Оновлено ${d.toLocaleDateString("uk-UA", { day: "numeric", month: "long" })}, ${d.toLocaleTimeString("uk-UA", { hour: "2-digit", minute: "2-digit" })}`;
     render();
   } catch (err) {
-    $("view").innerHTML = `<div class="empty"><span class="ico">⚠️</span><b>Не вдалося завантажити ціни</b><span>Перевірте інтернет і оновіть сторінку.</span></div>`;
+    $("view").innerHTML = `<div class="empty"><span class="ico">⚠️</span><b>Не вдалося завантажити ціни</b><span>Перевірте інтернет і спробуйте ще раз.</span><button onclick="location.reload()" style="margin-top:14px;padding:12px 22px;border:0;border-radius:14px;background:#0e6b4e;color:#fff;font:inherit;font-weight:700">Спробувати ще</button></div>`;
   }
 })();
 </script>
