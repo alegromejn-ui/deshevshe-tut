@@ -1,0 +1,272 @@
+#!/usr/bin/env python3
+"""Збирає ціни з магазинів і зберігає їх у data/prices.json.
+
+Магазини: Сільпо (Умань), АТБ (каталог сайту), Фаїно Маркет (лише акції).
+Запуск: python3 collector/collect.py
+"""
+import html
+import json
+import re
+import sys
+import time
+import urllib.parse
+import urllib.request
+from datetime import datetime, timezone
+from pathlib import Path
+
+sys.path.insert(0, str(Path(__file__).parent))
+from categories import CATEGORIES, NOT_FOOD, OTHER  # noqa: E402
+
+UA = "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/130.0 Safari/537.36"
+OUT = Path(__file__).resolve().parent.parent / "data" / "prices.json"
+PAUSE = 0.4  # пауза між запитами, щоб не навантажувати сайти
+
+SILPO_API = "https://sf-ecom-api.silpo.ua/v1/uk/branches/{branch}"
+SILPO_BRANCH = "1edb7320-c48d-64da-bd60-29c9aae16dcc"  # Умань, вул. Велика Фонтанна, 31А
+ATB_BASE = "https://www.atbmarket.com"
+ATB_STORE = "1316"  # Жашків, вул. Миру, 7
+FAYNO_BASE = "https://fayno.market"
+
+STORES = {
+    "silpo": {"name": "Сільпо", "delivery": True, "note": "ціни магазину в Умані"},
+    "atb": {"name": "АТБ", "delivery": False, "note": "ціни магазину в Жашкові, вул. Миру, 7"},
+    "fayno": {"name": "Фаїно Маркет", "delivery": False, "note": "лише акційні товари"},
+    "fozzy": {"name": "Fozzy", "delivery": True, "note": "поки не підключено"},
+    "maudau": {"name": "MAUDAU", "delivery": True, "note": "поки не підключено"},
+}
+
+
+def get(url, as_json=False, tries=3, cookie=None):
+    for i in range(tries):
+        try:
+            req = urllib.request.Request(url, headers={"User-Agent": UA, "Accept-Language": "uk-UA,uk;q=0.9", **({"Cookie": cookie} if cookie else {})})
+            with urllib.request.urlopen(req, timeout=30) as r:
+                data = r.read().decode("utf-8", "replace")
+            time.sleep(PAUSE)
+            return json.loads(data) if as_json else data
+        except Exception as e:  # noqa: BLE001
+            if i == tries - 1:
+                print(f"  ! {url}: {e}", file=sys.stderr)
+                return None
+            time.sleep(2 * (i + 1))
+
+
+# ---------- кількість і ціна за кг/л ----------
+QTY_RE = re.compile(r"(?:(\d+)\s*[*xх×]\s*)?(\d+(?:[.,]\d+)?)\s*(кг|г|гр|л|мл)(?![а-яіїє])", re.I)
+
+
+def parse_qty(*texts):
+    """Повертає (кількість у кг або л, 'кг'|'л') або (None, None)."""
+    for t in texts:
+        if not t:
+            continue
+        m = QTY_RE.search(t.lower())
+        if not m:
+            continue
+        mult = int(m.group(1)) if m.group(1) else 1
+        val = float(m.group(2).replace(",", ".")) * mult
+        unit = m.group(3)
+        if unit in ("г", "гр"):
+            return val / 1000, "кг"
+        if unit == "мл":
+            return val / 1000, "л"
+        return val, unit
+    return None, None
+
+
+def make_item(store, cat, name, price, old_price, url, image, qty_text=None, per_kg=False, extra=None):
+    if not price:
+        return None
+    if per_kg:
+        amount, unit = 1.0, "кг"
+    else:
+        amount, unit = parse_qty(qty_text, name)
+    unit_price = round(price / amount, 2) if amount else None
+    item = {
+        "store": store,
+        "group": cat[0],
+        "cat": cat[1],
+        "name": name.strip(),
+        "price": round(float(price), 2),
+        "old": round(float(old_price), 2) if old_price and float(old_price) > float(price) else None,
+        "unit": unit,
+        "unitPrice": unit_price,
+        "perKg": per_kg,
+        "url": url,
+        "img": image,
+    }
+    if extra:
+        item.update(extra)
+    return item
+
+
+# ---------- Сільпо ----------
+def collect_silpo():
+    items = []
+    api = SILPO_API.format(branch=SILPO_BRANCH)
+    for cat in CATEGORIES:
+        for slug in cat[2]:
+            offset = 0
+            while True:
+                q = urllib.parse.urlencode({"limit": 100, "offset": offset, "deliveryType": "DeliveryHome",
+                                            "category": slug, "includeChildCategories": "true"})
+                d = get(f"{api}/products?{q}", as_json=True)
+                if not d or not d.get("items"):
+                    break
+                for p in d["items"]:
+                    if p.get("stock") == 0:
+                        continue
+                    img = f"https://images.silpo.ua/products/300x300/webp/{p['icon']}" if p.get("icon") else None
+                    url = f"https://silpo.ua/product/{p['slug']}"
+                    if p.get("ratio") == "кг":  # ваговий товар: price — це ціна за 1 кг
+                        it = make_item("silpo", cat, p["title"], p.get("price"), p.get("oldPrice"), url, img, per_kg=True)
+                    else:
+                        it = make_item("silpo", cat, p["title"], p.get("displayPrice") or p.get("price"),
+                                       p.get("displayOldPrice") or p.get("oldPrice"), url, img,
+                                       qty_text=p.get("displayRatio"))
+                    if it:
+                        if p.get("brandTitle"):
+                            it["brand"] = p["brandTitle"]
+                        items.append(it)
+                offset += 100
+                if offset >= d.get("total", 0):
+                    break
+        print(f"  Сільпо / {cat[1]}: {sum(1 for i in items if i['cat'] == cat[1])}")
+    return items
+
+
+# ---------- АТБ ----------
+ATB_CARD = re.compile(r'<article class="\s*catalog-item.*?</article>', re.S)
+
+
+def parse_atb_page(page_html, cat):
+    out = []
+    for c in ATB_CARD.findall(page_html):
+        m = re.search(r'catalog-item__title[^>]*>\s*<a href="([^"]+)">([^<]+)', c)
+        p = re.search(r'<data value="([\d.]+)" class="product-price__top"', c)
+        if not m or not p:
+            continue
+        old = re.search(r'<data value="([\d.]+)" class="product-price__bottom"', c)
+        img = re.search(r'<img src="([^"]+)"', c)
+        unit = re.search(r'product-price__unit">/([^<]+)<', c)
+        name = html.unescape(m.group(2)).strip()
+        per_kg = bool(unit and unit.group(1).strip() == "кг")
+        it = make_item("atb", cat, name, float(p.group(1)), float(old.group(1)) if old else None,
+                       ATB_BASE + m.group(1), img.group(1) if img else None, per_kg=per_kg)
+        if it:
+            out.append(it)
+    return out
+
+
+def collect_atb():
+    items = []
+    for cat in CATEGORIES:
+        for cid in cat[3]:
+            seen = set()
+            for page in range(1, 30):
+                url = f"{ATB_BASE}/catalog/{cid}" + (f"?page={page}" if page > 1 else "")
+                t = get(url, cookie=f"nstore_id={ATB_STORE}")
+                if not t:
+                    break
+                got = [i for i in parse_atb_page(t, cat) if i["url"] not in seen]
+                if not got:
+                    break
+                seen.update(i["url"] for i in got)
+                items.extend(got)
+                m = re.search(r"Показано (\d+) з (\d+)", t)
+                if m and int(m.group(1)) >= int(m.group(2)):
+                    break
+        print(f"  АТБ / {cat[1]}: {sum(1 for i in items if i['cat'] == cat[1])}")
+    return items
+
+
+# ---------- Фаїно (акції) ----------
+def classify(name):
+    """Категорія за назвою: спершу за першими двома словами (тип товару), потім за всією назвою."""
+    low = name.lower()
+    if any(k in low for k in NOT_FOOD):
+        return OTHER
+    head = " " + " ".join(low.split()[:2]) + " "
+    for text in (head, " " + low + " "):
+        for cat in CATEGORIES:
+            if any(k in text for k in cat[4]):
+                return cat
+    return OTHER
+
+
+FAYNO_CARD = re.compile(r'<a class="[^"]*discount-product-card"\s+href="([^"]+)">(.*?)</a>', re.S)
+
+
+def collect_fayno():
+    home = get(FAYNO_BASE + "/discounts") or ""
+    links = sorted(set(re.findall(r'href="(https://fayno\.market/discounts/[a-z0-9-]+-\d+)"', home)))
+    items, seen = [], set()
+    for link in links:
+        t = get(link)
+        if not t:
+            continue
+        for url, body in FAYNO_CARD.findall(t):
+            if url in seen:
+                continue
+            seen.add(url)
+            name = re.search(r'<p class="name">\s*(.*?)\s*</p>', body, re.S)
+            new = re.search(r'<p class="new-price">\s*([\d.,]+)', body)
+            old = re.search(r'<p class="old-price">\s*([\d.,]+)', body)
+            dates = re.search(r'<p class="datetime">\s*(.*?)\s*</p>', body, re.S)
+            img = re.search(r'src="([^"]+)"', body)
+            app_only = "Ціна в застосунку" in body
+            if not name or not new:
+                continue
+            nm = html.unescape(name.group(1))
+            per_kg = " ваг" in nm.lower()
+            it = make_item("fayno", classify(nm), nm, float(new.group(1).replace(",", ".")),
+                           float(old.group(1).replace(",", ".")) if old else None, url,
+                           img.group(1) if img else None, per_kg=per_kg,
+                           extra={"until": dates.group(1).strip() if dates else None, "appOnly": app_only})
+            if it:
+                items.append(it)
+    print(f"  Фаїно: {len(items)} акційних товарів з {len(links)} розділів акцій")
+    return items
+
+
+def main():
+    started = time.time()
+    all_items, status = [], {}
+    for key, fn in (("silpo", collect_silpo), ("atb", collect_atb), ("fayno", collect_fayno)):
+        print(f"== {STORES[key]['name']}")
+        try:
+            got = fn()
+            status[key] = {"ok": True, "count": len(got)}
+            all_items.extend(got)
+        except Exception as e:  # noqa: BLE001
+            print(f"  ! помилка: {e}", file=sys.stderr)
+            status[key] = {"ok": False, "count": 0, "error": str(e)}
+    for k in ("fozzy", "maudau"):
+        status[k] = {"ok": False, "count": 0, "error": "сайт блокує автоматичні запити"}
+
+    # прибрати дублікати (той самий товар у кількох категоріях магазину)
+    uniq = {}
+    for it in all_items:
+        uniq.setdefault((it["store"], it["url"]), it)
+    items = list(uniq.values())
+
+    groups = []
+    for g, name, *_ in CATEGORIES + [OTHER + ([], [], [])]:
+        if not any(x["g"] == g for x in groups):
+            groups.append({"g": g, "cats": []})
+        grp = next(x for x in groups if x["g"] == g)
+        if name not in grp["cats"]:
+            grp["cats"].append(name)
+
+    OUT.parent.mkdir(parents=True, exist_ok=True)
+    OUT.write_text(json.dumps({
+        "updated": datetime.now(timezone.utc).isoformat(timespec="minutes"),
+        "stores": {k: {**v, **status.get(k, {})} for k, v in STORES.items()},
+        "groups": groups,
+        "items": items,
+    }, ensure_ascii=False, separators=(",", ":")), encoding="utf-8")
+    print(f"Готово: {len(items)} товарів за {time.time() - started:.0f} с → {OUT}")
+
+
+if __name__ == "__main__":
+    main()

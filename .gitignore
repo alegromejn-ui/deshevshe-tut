@@ -1,0 +1,5 @@
+site/
+data/prices.json
+data/img_cache/
+__pycache__/
+*.pyc

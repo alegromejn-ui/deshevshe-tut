@@ -1,0 +1,62 @@
+name: Оновлення цін і публікація
+
+on:
+  schedule:
+    - cron: "17 3 * * *"   # щодня о 03:17 UTC (05:17–06:17 за Києвом)
+  workflow_dispatch:        # ручний запуск з вкладки Actions
+  push:
+    branches: [main]
+    paths: ["web/**", "collector/**", ".github/workflows/**"]
+
+permissions:
+  contents: write
+  pages: write
+  id-token: write
+
+concurrency:
+  group: pages
+  cancel-in-progress: false
+
+jobs:
+  update:
+    runs-on: ubuntu-latest
+    timeout-minutes: 40
+    environment:
+      name: github-pages
+      url: ${{ steps.deploy.outputs.page_url }}
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+
+      - name: Встановити Pillow
+        run: pip install pillow==11.0.0
+
+      - name: Кеш фото товарів
+        uses: actions/cache@v4
+        with:
+          path: data/img_cache
+          key: img-cache-${{ github.run_id }}
+          restore-keys: img-cache-
+
+      - name: Зібрати ціни, фото і сайт
+        run: ./update.sh
+
+      - name: Зберегти історію цін
+        run: |
+          git config user.name "price-bot"
+          git config user.email "price-bot@users.noreply.github.com"
+          git add data/history.json
+          git diff --cached --quiet || git commit -m "Історія цін $(date -u +%F)"
+          git push || echo "Не вдалося зберегти історію (буде збережено наступного разу)"
+
+      - uses: actions/configure-pages@v5
+
+      - uses: actions/upload-pages-artifact@v3
+        with:
+          path: site
+
+      - id: deploy
+        uses: actions/deploy-pages@v4

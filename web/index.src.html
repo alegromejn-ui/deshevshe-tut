@@ -1,0 +1,734 @@
+<meta charset="utf-8">
+<title>Дешевше тут</title>
+<meta name="claude:viewport-fit-sides" content="cover">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Unbounded:wght@500;700&family=Manrope:wght@400;500;600;700;800&display=swap">
+<style>
+/* Layout: mobile app shell; glass top bar with search, scrolling content, fixed bottom tab bar, bottom sheet for product details */
+:root {
+  --bg: #f2f5f1;
+  --surface: #ffffff;
+  --surface-2: #f7f9f6;
+  --fg: #142019;
+  --muted: #5f6d64;
+  --line: #dfe6df;
+  --accent: #0e6b4e;
+  --accent-2: #12a36f;
+  --accent-soft: #dcf0e5;
+  --on-accent: #ffffff;
+  --deal: #d9480f;
+  --deal-soft: #fdebdd;
+  --gold: #b7791f;
+  --shadow: 0 1px 2px rgba(20, 40, 30, .06), 0 6px 20px rgba(20, 40, 30, .07);
+  --glass: rgba(242, 245, 241, .82);
+  --silpo: #e8741c; --atb: #e0262b; --fayno: #2f8f3a; --fozzy: #e01e2d; --maudau: #3b2a6b;
+  --font-display: "Unbounded", "Manrope", system-ui, sans-serif;
+  --font-body: "Manrope", system-ui, -apple-system, "Segoe UI", sans-serif;
+  --r: 18px;
+  --g1: #12a36f; --g2: #3b82f6; --g3: #e11d48; --g4: #16a34a; --g5: #d97706; --g6: #0891b2; --g7: #7c3aed; --g8: #db2777; --g9: #64748b;
+  --tabbar: 68px;
+}
+@media (prefers-color-scheme: dark) {
+  :root:not([data-theme="light"]) {
+    --bg: #0d1310; --surface: #161e1a; --surface-2: #1b2520; --fg: #e9f0eb; --muted: #9aa9a0; --line: #26322c;
+    --accent: #4fd19b; --accent-2: #4fd19b; --accent-soft: #173327; --on-accent: #062014;
+    --deal: #ff8a4c; --deal-soft: #3b2216; --gold: #f0b34a;
+    --shadow: 0 1px 2px rgba(0, 0, 0, .3), 0 8px 24px rgba(0, 0, 0, .35);
+    --glass: rgba(13, 19, 16, .8);
+    color-scheme: dark;
+  }
+}
+:root[data-theme="dark"] {
+  --bg: #0d1310; --surface: #161e1a; --surface-2: #1b2520; --fg: #e9f0eb; --muted: #9aa9a0; --line: #26322c;
+  --accent: #4fd19b; --accent-2: #4fd19b; --accent-soft: #173327; --on-accent: #062014;
+  --deal: #ff8a4c; --deal-soft: #3b2216; --gold: #f0b34a;
+  --shadow: 0 1px 2px rgba(0, 0, 0, .3), 0 8px 24px rgba(0, 0, 0, .35);
+  --glass: rgba(13, 19, 16, .8);
+  color-scheme: dark;
+}
+* { box-sizing: border-box; -webkit-tap-highlight-color: transparent; }
+html { scroll-behavior: smooth; }
+body { background: var(--bg); color: var(--fg); font-family: var(--font-body); font-size: 15px; line-height: 1.45; }
+body::before { content: ""; position: fixed; inset: 0 0 auto; height: env(safe-area-inset-top, 0px); z-index: 30; background: var(--glass); }
+button, input, select { font: inherit; color: inherit; }
+button { cursor: pointer; border: 0; background: none; padding: 0; }
+:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; border-radius: 8px; }
+.gutter { padding-left: max(16px, env(safe-area-inset-left, 0px)); padding-right: max(16px, env(safe-area-inset-right, 0px)); }
+.inner { max-width: 820px; margin: 0 auto; }
+
+/* top bar */
+.appbar { position: sticky; top: env(safe-area-inset-top, 0px); z-index: 20; background: var(--glass); backdrop-filter: saturate(1.4) blur(14px); -webkit-backdrop-filter: saturate(1.4) blur(14px); border-bottom: 1px solid transparent; transition: border-color .2s; }
+.appbar.scrolled { border-bottom-color: var(--line); }
+.appbar .inner { display: grid; gap: 10px; padding-block: 12px 10px; }
+.brand { display: flex; align-items: center; justify-content: space-between; gap: 12px; }
+.brand h1 { white-space: nowrap; font-family: var(--font-display); font-size: 1.2rem; font-weight: 700; margin: 0; letter-spacing: -0.02em; display: flex; align-items: center; gap: 8px; }
+.brand h1 i { width: 28px; height: 28px; border-radius: 9px; background: linear-gradient(135deg, var(--accent), var(--accent-2)); display: grid; place-items: center; color: var(--on-accent); font-style: normal; font-size: .95rem; }
+.brand small { color: var(--muted); font-size: .72rem; text-align: right; line-height: 1.25; }
+.search { display: flex; align-items: center; gap: 8px; background: var(--surface); border: 1px solid var(--line); border-radius: 14px; padding: 0 12px; box-shadow: var(--shadow); }
+.search input { flex: 1; min-width: 0; border: 0; background: transparent; padding: 11px 0; outline: none; font-size: 1rem; }
+.search svg { flex: none; color: var(--muted); }
+.search button { color: var(--muted); padding: 6px; font-size: 1rem; }
+
+main { padding-block: 6px calc(var(--tabbar) + env(safe-area-inset-bottom, 0px) + 24px); }
+.view { animation: fade .25s ease; }
+@keyframes fade { from { opacity: .4; transform: translateY(4px); } to { opacity: 1; transform: none; } }
+
+/* chips */
+.chips { display: flex; gap: 6px; overflow-x: auto; scrollbar-width: none; min-width: 0; padding-block: 2px; }
+.chips::-webkit-scrollbar { display: none; }
+.chip { flex: none; display: inline-flex; align-items: center; gap: 6px; border: 1px solid var(--line); background: var(--surface); border-radius: 999px; padding: 5px 12px 5px 6px; font-size: .84rem; font-weight: 700; white-space: nowrap; transition: background .15s, color .15s; }
+.chip.text { padding-left: 12px; }
+.chip[aria-pressed="true"] { background: var(--fg); color: var(--bg); border-color: var(--fg); }
+.chip:disabled { opacity: .45; cursor: not-allowed; }
+.logo { width: 20px; height: 20px; border-radius: 6px; flex: none; display: block; box-shadow: 0 0 0 1px var(--line); }
+.logo.lg { width: 26px; height: 26px; border-radius: 8px; }
+
+/* section headings */
+.sec { margin-top: 22px; }
+.sec-h { display: flex; align-items: center; justify-content: space-between; gap: 10px; margin-bottom: 10px; }
+.sec-h h2 { font-family: var(--font-display); font-weight: 500; font-size: 1.02rem; margin: 0; text-wrap: balance; }
+.sec-h .nav { display: flex; gap: 6px; }
+.sec-h .nav button, .round { width: 32px; height: 32px; border-radius: 50%; background: var(--surface); border: 1px solid var(--line); display: grid; place-items: center; font-weight: 800; }
+.link { color: var(--accent); font-weight: 700; font-size: .85rem; }
+
+/* hero */
+.hero { margin-top: 10px; border-radius: 22px; padding: 18px; color: var(--on-accent); background: radial-gradient(120% 140% at 100% 0%, var(--accent-2) 0%, var(--accent) 55%, #0a4a37 100%); box-shadow: var(--shadow); display: grid; gap: 12px; overflow: hidden; position: relative; }
+.hero h2 { font-family: var(--font-display); font-weight: 700; font-size: 1.3rem; margin: 0; line-height: 1.2; text-wrap: balance; }
+.hero p { margin: 0; opacity: .9; font-size: .9rem; }
+.stats { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 8px; }
+.stats div { background: rgba(255, 255, 255, .14); border-radius: 14px; padding: 10px; min-width: 0; }
+.stats b { display: block; font-size: 1.15rem; font-variant-numeric: tabular-nums; }
+.stats span { font-size: .72rem; opacity: .9; }
+
+/* rails */
+.rail { display: grid; grid-auto-flow: column; grid-auto-columns: 158px; gap: 10px; overflow-x: auto; scroll-snap-type: x mandatory; scrollbar-width: none; padding-bottom: 6px; min-width: 0; }
+.rail::-webkit-scrollbar { display: none; }
+.rail > * { scroll-snap-align: start; }
+
+/* staples */
+.staples { display: grid; grid-template-columns: repeat(auto-fill, minmax(240px, 1fr)); gap: 8px; }
+.staple { display: grid; grid-template-columns: 52px minmax(0, 1fr) auto; gap: 10px; align-items: center; background: var(--surface); border: 1px solid var(--line); border-radius: 16px; padding: 8px 10px 8px 8px; text-align: left; min-width: 0; }
+.staple .ph { width: 52px; border-radius: 10px; border: 0; }
+.staple small { color: var(--muted); font-size: .72rem; font-weight: 700; text-transform: uppercase; letter-spacing: .05em; }
+.staple div { min-width: 0; }
+.staple p { margin: 0; font-size: .84rem; font-weight: 600; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.staple .pr { text-align: right; font-weight: 800; font-variant-numeric: tabular-nums; display: grid; justify-items: end; gap: 4px; }
+
+/* cards */
+.grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(165px, 1fr)); gap: 10px; }
+.card { position: relative; display: flex; flex-direction: column; background: var(--surface); border: 1px solid var(--line); border-radius: var(--r); overflow: hidden; min-width: 0; box-shadow: var(--shadow); transition: transform .15s ease; cursor: pointer; }
+.card:active { transform: scale(.98); }
+.card.top1 { border-color: var(--accent); box-shadow: 0 0 0 1px var(--accent), var(--shadow); }
+.ph { aspect-ratio: 1 / 1; max-width: 100%; background-color: #fff; background-repeat: no-repeat; border-bottom: 1px solid var(--line); }
+.ph.none { display: grid; place-items: center; color: #9aa3a0; font-size: 2rem; font-weight: 800; background: var(--surface-2); }
+.badge { position: absolute; top: 8px; left: 8px; border-radius: 8px; padding: 2px 7px; font-size: .74rem; font-weight: 800; background: var(--deal); color: #fff; }
+.badge.best { top: auto; bottom: auto; left: 8px; background: var(--accent); color: var(--on-accent); }
+.badge + .badge.best { top: 34px; }
+.heart { position: absolute; top: 6px; right: 6px; width: 34px; height: 34px; border-radius: 50%; display: grid; place-items: center; background: rgba(255, 255, 255, .9); color: #6b7280; box-shadow: 0 1px 4px rgba(0, 0, 0, .12); transition: transform .15s; }
+.heart[aria-pressed="true"] { color: #e11d48; }
+.heart:active { transform: scale(.85); }
+.body { display: flex; flex-direction: column; gap: 5px; padding: 10px; flex: 1; min-width: 0; }
+.prices { display: flex; align-items: baseline; flex-wrap: wrap; gap: 2px 8px; font-variant-numeric: tabular-nums; }
+.prices b { font-size: 1.12rem; font-weight: 800; }
+.prices b small { font-size: .72rem; font-weight: 700; }
+.card.sale .prices b { color: var(--deal); }
+.prices s { color: var(--muted); font-size: .78rem; }
+.per { font-size: .76rem; color: var(--muted); font-variant-numeric: tabular-nums; }
+.name { font-weight: 600; font-size: .86rem; line-height: 1.3; overflow-wrap: anywhere; display: -webkit-box; -webkit-line-clamp: 3; -webkit-box-orient: vertical; overflow: hidden; }
+.foot { display: flex; align-items: center; justify-content: space-between; gap: 6px; margin-top: auto; padding-top: 4px; min-width: 0; }
+.store { display: inline-flex; align-items: center; gap: 6px; font-weight: 700; font-size: .76rem; min-width: 0; }
+.store span { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.add { flex: none; width: 36px; height: 36px; border-radius: 12px; background: var(--accent); color: var(--on-accent); font-size: 1.3rem; font-weight: 700; display: grid; place-items: center; transition: transform .15s; }
+.add:active { transform: scale(.88); }
+.stepper { flex: none; display: inline-flex; align-items: center; background: var(--accent-soft); border-radius: 12px; overflow: hidden; }
+.stepper button { width: 30px; height: 36px; font-weight: 800; color: var(--accent); font-size: 1.05rem; }
+.stepper span { min-width: 18px; text-align: center; font-weight: 800; font-variant-numeric: tabular-nums; color: var(--accent); }
+.tag { border-radius: 6px; padding: 1px 6px; font-weight: 700; font-size: .7rem; }
+.tag.np { background: var(--accent-soft); color: var(--accent); }
+.tag.shop { background: var(--surface-2); color: var(--muted); border: 1px solid var(--line); }
+.tag.down { background: var(--accent-soft); color: var(--accent); }
+.tag.up { background: var(--deal-soft); color: var(--deal); }
+
+/* catalog */
+.gtabs { position: sticky; top: calc(env(safe-area-inset-top, 0px) + var(--bar-h, 118px)); z-index: 15; background: var(--bg); padding-block: 8px; margin-top: 6px; }
+.gtab { flex: none; display: inline-flex; align-items: center; gap: 6px; padding: 8px 14px; border-radius: 999px; background: var(--surface); border: 1px solid var(--line); font-weight: 800; font-size: .86rem; white-space: nowrap; }
+.gtab[aria-pressed="true"] { background: var(--accent); border-color: var(--accent); color: var(--on-accent); }
+.promo { width: 100%; margin-top: 12px; display: grid; grid-template-columns: minmax(0, 1fr) auto; align-items: center; gap: 12px; text-align: left; border-radius: 20px; padding: 16px 18px; color: #fff; background: linear-gradient(120deg, #e8590c, #d9480f 45%, #b02a37); box-shadow: var(--shadow); overflow: hidden; }
+.promo b { display: block; font-family: var(--font-display); font-weight: 700; font-size: 1.15rem; }
+.promo span { font-size: .84rem; opacity: .92; }
+.promo .pct { font-family: var(--font-display); font-weight: 700; font-size: 2rem; line-height: 1; opacity: .95; }
+.tiles { display: grid; grid-template-columns: repeat(auto-fill, minmax(160px, 1fr)); gap: 10px; }
+.tile { --tint: var(--g1); text-align: left; background: var(--surface); border: 1px solid var(--line); border-radius: 20px; display: flex; flex-direction: column; min-width: 0; overflow: hidden; box-shadow: var(--shadow); transition: transform .15s ease; }
+.tile:active { transform: scale(.97); }
+.tile .art { position: relative; height: 104px; background: color-mix(in srgb, var(--tint) 16%, var(--surface)); display: flex; align-items: flex-end; justify-content: center; padding: 10px 10px 0; }
+.tile .art { overflow: hidden; }
+.tile .art .ph { width: 33%; border: 0; border-radius: 12px 12px 0 0; box-shadow: 0 -2px 10px rgba(0, 0, 0, .08); flex: none; }
+.tile .art .ph:nth-child(3) { width: 39%; margin: 0 -5%; z-index: 1; }
+.tile .emo { position: absolute; top: 8px; left: 8px; z-index: 2; width: 34px; height: 34px; border-radius: 12px; display: grid; place-items: center; background: var(--surface); box-shadow: var(--shadow); font-size: 1.15rem; }
+.tile .txt { padding: 10px 12px 12px; display: grid; gap: 3px; }
+.tile b { font-weight: 800; font-size: .92rem; line-height: 1.25; }
+.tile small { color: var(--muted); font-size: .76rem; font-variant-numeric: tabular-nums; }
+.group-tile .art { height: 120px; }
+.tile.group-tile .from { color: var(--muted); font-weight: 600; font-size: .74rem; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; }
+.tile .from { color: var(--accent); font-weight: 800; font-size: .84rem; font-variant-numeric: tabular-nums; }
+h3.group { font-size: .72rem; letter-spacing: .08em; text-transform: uppercase; color: var(--muted); margin: 22px 0 8px; font-weight: 800; }
+.crumbs { display: flex; align-items: center; gap: 10px; margin: 14px 0 6px; }
+.crumbs h2 { font-family: var(--font-display); font-weight: 500; font-size: 1.1rem; margin: 0; text-wrap: balance; }
+.best { display: grid; grid-template-columns: repeat(auto-fit, minmax(140px, 1fr)); gap: 8px; margin: 12px 0 4px; }
+.best button { text-align: left; background: var(--surface); border: 1px solid var(--line); border-radius: 16px; padding: 10px 12px; min-width: 0; display: grid; gap: 2px; }
+.best button.win { border-color: var(--accent); background: var(--accent-soft); }
+.best span { display: flex; align-items: center; gap: 6px; font-size: .8rem; font-weight: 800; }
+.best strong { font-size: 1.05rem; font-variant-numeric: tabular-nums; }
+.best em { font-style: normal; color: var(--muted); font-size: .74rem; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.tools { display: flex; gap: 8px; align-items: center; justify-content: space-between; flex-wrap: wrap; margin: 12px 0 10px; color: var(--muted); font-size: .85rem; }
+.tools select { border: 1px solid var(--line); background: var(--surface); border-radius: 10px; padding: 6px 8px; font-size: .85rem; }
+.more { width: 100%; margin-top: 12px; border: 1px solid var(--line); background: var(--surface); border-radius: 14px; padding: 12px; font-weight: 800; }
+.empty { text-align: center; color: var(--muted); padding: 36px 12px; display: grid; gap: 8px; justify-items: center; }
+.empty b { color: var(--fg); font-size: 1.05rem; }
+.empty .ico { font-size: 2.4rem; }
+
+/* basket */
+.plan { background: var(--surface); border: 1px solid var(--line); border-radius: 20px; padding: 14px; box-shadow: var(--shadow); display: grid; gap: 10px; margin-top: 12px; }
+.plan h2 { font-family: var(--font-display); font-weight: 500; font-size: 1rem; margin: 0; }
+.opt { display: grid; grid-template-columns: auto minmax(0, 1fr) auto; gap: 10px; align-items: center; padding: 10px; border-radius: 14px; background: var(--surface-2); }
+.opt.win { background: var(--accent-soft); }
+.opt .t { font-weight: 700; font-size: .9rem; }
+.opt .s { color: var(--muted); font-size: .76rem; }
+.opt .v { font-weight: 800; font-variant-numeric: tabular-nums; text-align: right; }
+.opt .v small { display: block; font-size: .72rem; color: var(--accent); }
+.multi { display: flex; }
+.multi .logo + .logo { margin-left: -6px; }
+.cta { width: 100%; border-radius: 14px; padding: 12px; font-weight: 800; background: var(--accent); color: var(--on-accent); }
+.ghost { border-radius: 12px; padding: 8px 12px; font-weight: 800; border: 1px solid var(--line); background: var(--surface); font-size: .82rem; }
+.bgroup { margin-top: 16px; }
+.bgroup-h { display: flex; align-items: center; gap: 8px; font-weight: 800; margin-bottom: 8px; }
+.bgroup-h small { color: var(--muted); font-weight: 700; margin-left: auto; font-variant-numeric: tabular-nums; }
+.row { display: grid; grid-template-columns: 56px minmax(0, 1fr) auto; gap: 10px; align-items: center; background: var(--surface); border: 1px solid var(--line); border-radius: 16px; padding: 8px; margin-bottom: 8px; }
+.row .ph { width: 56px; border-radius: 10px; border: 0; cursor: pointer; }
+.row .nm { font-weight: 600; font-size: .86rem; line-height: 1.3; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; }
+.row .pp { font-weight: 800; font-size: .9rem; font-variant-numeric: tabular-nums; }
+.row .r { display: grid; justify-items: end; gap: 6px; }
+.swap { grid-column: 1 / -1; display: flex; align-items: center; gap: 8px; background: var(--accent-soft); border-radius: 12px; padding: 8px 10px; font-size: .8rem; min-width: 0; }
+.swap span { flex: 1; min-width: 0; }
+.swap b { color: var(--accent); }
+.swap button { flex: none; font-weight: 800; color: var(--accent); }
+
+/* tab bar */
+.tabbar { position: fixed; left: 0; right: 0; bottom: 0; z-index: 25; background: var(--glass); backdrop-filter: saturate(1.4) blur(14px); -webkit-backdrop-filter: saturate(1.4) blur(14px); border-top: 1px solid var(--line); padding-bottom: env(safe-area-inset-bottom, 0px); }
+.tabbar .inner { display: grid; grid-template-columns: repeat(4, 1fr); height: var(--tabbar); }
+.tab { display: grid; justify-items: center; align-content: center; gap: 2px; color: var(--muted); font-size: .7rem; font-weight: 700; position: relative; }
+.tab svg { width: 24px; height: 24px; }
+.tab[aria-current="page"] { color: var(--accent); }
+.tab .cnt { position: absolute; top: 8px; left: calc(50% + 6px); min-width: 18px; height: 18px; border-radius: 9px; background: var(--deal); color: #fff; font-size: .66rem; display: grid; place-items: center; padding: 0 4px; }
+.tab .cnt[hidden] { display: none; }
+.tab .cnt.bump { animation: bump .35s ease; }
+@keyframes bump { 50% { transform: scale(1.35); } }
+
+/* sheet */
+.scrim { position: fixed; inset: 0; z-index: 40; background: rgba(5, 12, 9, .45); animation: fadein .2s ease; }
+@keyframes fadein { from { opacity: 0; } }
+.sheet { position: fixed; left: 0; right: 0; bottom: 0; z-index: 41; max-height: 92%; overflow-y: auto; background: var(--bg); border-radius: 24px 24px 0 0; box-shadow: 0 -10px 40px rgba(0, 0, 0, .25); animation: up .28s cubic-bezier(.2, .8, .2, 1); padding-bottom: calc(env(safe-area-inset-bottom, 0px) + 20px); overscroll-behavior: contain; }
+@keyframes up { from { transform: translateY(100%); } }
+.sheet .inner { max-width: 640px; display: grid; grid-template-columns: minmax(0, 1fr); gap: 14px; padding-top: 10px; }
+.grab { width: 40px; height: 5px; border-radius: 3px; background: var(--line); margin: 0 auto; }
+.sheet-top { display: grid; grid-template-columns: 132px minmax(0, 1fr); gap: 14px; align-items: start; }
+.sheet-top .ph { border-radius: 16px; border: 1px solid var(--line); }
+.sheet-top > div { min-width: 0; }
+.sheet h2 { overflow-wrap: anywhere; padding-right: 36px; font-size: 1.02rem; font-weight: 700; margin: 0 0 6px; line-height: 1.3; }
+.sheet .big { font-size: 1.6rem; font-weight: 800; font-variant-numeric: tabular-nums; }
+.sheet .big.sale { color: var(--deal); }
+.actions { display: grid; grid-template-columns: minmax(0, 1fr) auto auto; gap: 8px; align-items: center; }
+.actions a { text-align: center; text-decoration: none; }
+.panel { background: var(--surface); border: 1px solid var(--line); border-radius: 18px; padding: 12px; display: grid; gap: 8px; }
+.panel h3 { margin: 0; font-size: .82rem; font-weight: 800; text-transform: uppercase; letter-spacing: .06em; color: var(--muted); }
+.chart svg { width: 100%; height: auto; display: block; }
+.chart .cap { display: flex; justify-content: space-between; color: var(--muted); font-size: .76rem; font-variant-numeric: tabular-nums; }
+.close { position: absolute; top: 12px; right: max(16px, env(safe-area-inset-right, 0px)); }
+
+.toast { position: fixed; left: 50%; bottom: calc(var(--tabbar) + env(safe-area-inset-bottom, 0px) + 12px); transform: translateX(-50%); z-index: 50; background: var(--fg); color: var(--bg); padding: 10px 16px; border-radius: 14px; font-weight: 700; font-size: .88rem; box-shadow: var(--shadow); max-width: calc(100% - 32px); }
+.loading { padding: 40px 0; display: grid; gap: 10px; justify-items: center; color: var(--muted); }
+.bar { width: min(260px, 70%); height: 6px; border-radius: 3px; background: var(--line); overflow: hidden; }
+.bar i { display: block; height: 100%; width: 0; background: var(--accent); transition: width .2s; }
+.note { color: var(--muted); font-size: .76rem; margin-top: 28px; line-height: 1.5; }
+@media (max-width: 420px) {
+  .grid { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px; }
+  .body { padding: 8px; }
+  .sheet-top { grid-template-columns: 108px minmax(0, 1fr); }
+}
+@media (prefers-reduced-motion: reduce) {
+  *, *::before, *::after { animation: none !important; transition: none !important; scroll-behavior: auto !important; }
+}
+</style>
+
+<header class="appbar gutter" id="appbar">
+  <div class="inner">
+    <div class="brand">
+      <h1><i aria-hidden="true">₴</i>Дешевше тут</h1>
+      <small id="updated"></small>
+    </div>
+    <label class="search" for="q">
+      <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><circle cx="11" cy="11" r="7"/><path d="m20 20-3.5-3.5"/></svg>
+      <input id="q" type="search" placeholder="Пошук серед 8000 товарів" autocomplete="off" enterkeyhint="search">
+      <button id="clear" type="button" aria-label="Очистити пошук" hidden>✕</button>
+    </label>
+  </div>
+</header>
+
+<main class="gutter"><div class="inner" id="view">
+  <div class="loading"><span>Завантажую ціни…</span><div class="bar"><i id="prog"></i></div></div>
+</div></main>
+
+<nav class="tabbar gutter" aria-label="Розділи">
+  <div class="inner">
+    <a class="tab" href="#home" data-tab="home"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round"><path d="M3 11 12 4l9 7v8a1 1 0 0 1-1 1h-5v-6H9v6H4a1 1 0 0 1-1-1z"/></svg>Вигода</a>
+    <a class="tab" href="#catalog" data-tab="catalog"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="3" y="3" width="7" height="7" rx="2"/><rect x="14" y="3" width="7" height="7" rx="2"/><rect x="3" y="14" width="7" height="7" rx="2"/><rect x="14" y="14" width="7" height="7" rx="2"/></svg>Каталог</a>
+    <a class="tab" href="#basket" data-tab="basket"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round"><path d="M3 4h2l2.4 11.2a1 1 0 0 0 1 .8h8.9a1 1 0 0 0 1-.8L20 8H6.2"/><circle cx="9" cy="20" r="1.4"/><circle cx="17" cy="20" r="1.4"/></svg>Кошик<span class="cnt" id="bcount" hidden>0</span></a>
+    <a class="tab" href="#favorites" data-tab="favorites"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round"><path d="M12 20s-7-4.4-7-10a4 4 0 0 1 7-2.6A4 4 0 0 1 19 10c0 5.6-7 10-7 10z"/></svg>Обране</a>
+  </div>
+</nav>
+
+<div id="sheetRoot"></div>
+<div class="toast" id="toast" role="status" aria-live="polite" hidden></div>
+
+<script>
+const LOGO = __LOGOS__;
+const STORE_COLOR = { silpo: "var(--silpo)", atb: "var(--atb)", fayno: "var(--fayno)", fozzy: "var(--fozzy)", maudau: "var(--maudau)" };
+const STAPLES = ["Молоко, вершки", "Яйця", "Хліб, батон", "Крупи", "Макаронні вироби", "Сіль, цукор", "Олія та оцет", "Масло, маргарин", "Сири", "Овочі", "Кава", "Чай"];
+const PAGE = 40;
+const ROUTES = ["home", "catalog", "basket", "favorites"];
+
+let DATA = null, ITEMS = [], BYKEY = new Map(), BYCAT = new Map();
+const state = { route: "home", group: "", cat: null, q: "", deliveryOnly: false, off: new Set(), sort: "price", shown: PAGE, sheet: null, confirmClear: false };
+let basket = {}, fav = new Set();
+
+/* ---------- utils ---------- */
+const store = {
+  get(k, d) { try { const v = localStorage.getItem(k); return v ? JSON.parse(v) : d; } catch { return d; } },
+  set(k, v) { try { localStorage.setItem(k, JSON.stringify(v)); } catch {} }
+};
+const $ = (id) => document.getElementById(id);
+const esc = (s) => String(s ?? "").replace(/[&<>"]/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" }[c]));
+const money = (n) => n == null ? "" : n.toLocaleString("uk-UA", { minimumFractionDigits: 2, maximumFractionDigits: 2 });
+const norm = (s) => s.toLowerCase().replace(/[’'`ʼ]/g, "").replace(/ё/g, "е");
+const disc = (it) => it.old ? Math.round((1 - it.price / it.old) * 100) : 0;
+const sName = (k) => DATA.stores[k].name;
+const logo = (k, cls = "") => LOGO[k] ? `<img class="logo ${cls}" src="${LOGO[k]}" alt="" width="20" height="20">` : `<span class="logo ${cls}" style="background:${STORE_COLOR[k]}"></span>`;
+const saveBasket = () => store.set("basket", basket);
+const saveFav = () => store.set("fav", [...fav]);
+const savePrefs = () => store.set("prefs3", { deliveryOnly: state.deliveryOnly, off: [...state.off], sort: state.sort });
+let toastTimer;
+function toast(msg) { const t = $("toast"); t.textContent = msg; t.hidden = false; clearTimeout(toastTimer); toastTimer = setTimeout(() => (t.hidden = true), 1800); }
+
+function allowed(it) {
+  if (state.off.has(it.store)) return false;
+  if (state.deliveryOnly && !DATA.stores[it.store].delivery) return false;
+  return true;
+}
+const vis = (list) => list.filter(allowed);
+function cmp(a, b) {
+  if (state.sort === "deal") return (disc(b) - disc(a)) || (a.price - b.price);
+  if (state.sort === "unit") return (a.unitPrice ?? Infinity) - (b.unitPrice ?? Infinity) || a.price - b.price;
+  return a.price - b.price;
+}
+
+/* ---------- similarity ---------- */
+const TOK = /\d+(?:[.,]\d+)?%|[a-zа-яіїєґ]{3,}/g;
+function prepare() {
+  const df = new Map();
+  for (const it of ITEMS) {
+    it._n = norm(it.name);
+    it._amt = it.unitPrice ? it.price / it.unitPrice : null;
+    const brand = new Set((norm(it.brand || "").match(TOK) || []).map((w) => w.slice(0, 5)));
+    it._t = [...new Set((it._n.match(TOK) || [])
+      .filter((w) => it.store === "silpo" || !/^[a-z]/.test(w))
+      .map((w) => w.includes("%") ? w.replace(",", ".") : w.slice(0, 5)))].filter((w) => !brand.has(w));
+    if (!BYCAT.has(it.cat)) BYCAT.set(it.cat, []);
+    BYCAT.get(it.cat).push(it);
+    const m = df.get(it.cat) || new Map(); df.set(it.cat, m);
+    for (const w of it._t) m.set(w, (m.get(w) || 0) + 1);
+  }
+  for (const it of ITEMS) {
+    const m = df.get(it.cat), n = BYCAT.get(it.cat).length;
+    it._t = it._t.filter((w) => n < 8 || m.get(w) / n < 0.35);
+  }
+}
+function sim(a, b) {
+  if (!a._t.length || !b._t.length) return 0;
+  let s = 0; for (const w of a._t) if (b._t.includes(w)) s++;
+  return s / (a._t.length + b._t.length - s);
+}
+function sizeOk(a, b) {
+  if (a.perKg !== b.perKg) return false;
+  if (!a._amt || !b._amt) return true;
+  const r = a._amt / b._amt; return r > 0.6 && r < 1.67;
+}
+function similar(it, { storeKey = null, limit = 12 } = {}) {
+  const out = [];
+  for (const o of BYCAT.get(it.cat) || []) {
+    if (o === it || !allowed(o) || (storeKey && o.store !== storeKey)) continue;
+    const s = sim(it, o);
+    if (s >= 0.2 && sizeOk(it, o)) out.push([s, o]);
+  }
+  if (!out.length) return [];
+  const top = Math.max(...out.map((x) => x[0]));
+  return out.filter((x) => x[0] >= top * 0.6).map((x) => x[1]).sort((a, b) => a.price - b.price).slice(0, limit);
+}
+const cheapestSimilar = (it, storeKey) => similar(it, { storeKey, limit: 1 })[0] || null;
+
+/* ---------- pieces ---------- */
+function photo(it, cls = "") {
+  if (!it.sp) return `<div class="ph none ${cls}" aria-hidden="true">${esc(sName(it.store)[0])}</div>`;
+  const [n, k, cols, rows] = it.sp;
+  const x = cols > 1 ? (k % cols) / (cols - 1) * 100 : 0;
+  const y = rows > 1 ? Math.floor(k / cols) / (rows - 1) * 100 : 0;
+  return `<div class="ph ${cls}" role="img" aria-label="${esc(it.name)}" style="background-image:url(img/${n}.webp?v=${encodeURIComponent(DATA.updated)});background-size:${cols * 100}% ${rows * 100}%;background-position:${x}% ${y}%"></div>`;
+}
+function trend(it) {
+  if (!it.h || it.h.length < 2) return "";
+  const prev = it.h[it.h.length - 2][1];
+  if (it.price < prev) return `<span class="tag down">▼ ${money(prev - it.price)}</span>`;
+  if (it.price > prev) return `<span class="tag up">▲ ${money(it.price - prev)}</span>`;
+  return "";
+}
+function addCtl(it) {
+  const q = basket[it.key] || 0;
+  return q ? `<span class="stepper"><button type="button" data-dec="${it.i}" aria-label="Менше">−</button><span>${q}</span><button type="button" data-inc="${it.i}" aria-label="Більше">+</button></span>`
+    : `<button class="add" type="button" data-inc="${it.i}" aria-label="Додати в кошик">+</button>`;
+}
+function card(it, best = false) {
+  return `<article class="card${best ? " top1" : ""}${it.old ? " sale" : ""}" data-open="${it.i}">
+    ${photo(it)}
+    ${it.old ? `<span class="badge">−${disc(it)}%</span>` : ""}${best ? `<span class="badge best">Найдешевше</span>` : ""}
+    <button class="heart" type="button" data-fav="${it.i}" aria-pressed="${fav.has(it.key)}" aria-label="В обране">
+      <svg width="18" height="18" viewBox="0 0 24 24" fill="${fav.has(it.key) ? "currentColor" : "none"}" stroke="currentColor" stroke-width="2"><path d="M12 20s-7-4.4-7-10a4 4 0 0 1 7-2.6A4 4 0 0 1 19 10c0 5.6-7 10-7 10z"/></svg></button>
+    <div class="body">
+      <div class="prices"><b>${money(it.price)} <small>грн${it.perKg ? "/кг" : ""}</small></b>${it.old ? `<s>${money(it.old)}</s>` : ""}${trend(it)}</div>
+      ${it.unitPrice != null && !it.perKg ? `<div class="per">${money(it.unitPrice)} грн/${it.unit}</div>` : ""}
+      <div class="name">${esc(it.name)}</div>
+      <div class="foot"><span class="store">${logo(it.store)}<span>${esc(sName(it.store))}</span></span>${addCtl(it)}</div>
+    </div>
+  </article>`;
+}
+function filters() {
+  const out = [`<button class="chip text" type="button" data-np aria-pressed="${state.deliveryOnly}">🚚 Доставка НП</button>`];
+  for (const [k, s] of Object.entries(DATA.stores)) {
+    const ready = s.count > 0;
+    out.push(`<button class="chip" type="button" data-store="${k}" aria-pressed="${ready && !state.off.has(k)}" ${ready ? "" : "disabled"}>${logo(k)}${esc(s.name)}${ready ? "" : " · скоро"}</button>`);
+  }
+  return `<div class="chips" role="group" aria-label="Магазини">${out.join("")}</div>`;
+}
+function rail(id, title, items, link) {
+  if (!items.length) return "";
+  return `<section class="sec"><div class="sec-h"><h2>${title}</h2><div class="nav">${link || ""}<button type="button" data-scroll="${id}" data-dir="-1" aria-label="Назад">‹</button><button type="button" data-scroll="${id}" data-dir="1" aria-label="Далі">›</button></div></div>
+    <div class="rail" id="${id}" tabindex="0">${items.map((it) => card(it)).join("")}</div></section>`;
+}
+
+/* ---------- views ---------- */
+function homeView() {
+  const all = vis(ITEMS);
+  const deals = all.filter((it) => it.old);
+  const topDeals = [...deals].sort((a, b) => disc(b) - disc(a) || a.price - b.price).slice(0, 20);
+  const saving = deals.reduce((s, it) => s + (it.old - it.price), 0);
+  const staples = STAPLES.map((c) => [c, vis(BYCAT.get(c) || []).sort((a, b) => a.price - b.price)[0]]).filter((x) => x[1]);
+  const favs = ITEMS.filter((it) => fav.has(it.key) && allowed(it));
+  const faynos = all.filter((it) => it.store === "fayno").sort((a, b) => disc(b) - disc(a));
+  return `<div class="view">
+    <section class="hero">
+      <div><h2>Вигода дня</h2><p>Ціни Сільпо (Умань), АТБ (Жашків) і акції Фаїно в одному місці.</p></div>
+      <div class="stats"><div><b>${all.length.toLocaleString("uk-UA")}</b><span>товарів</span></div><div><b>${deals.length.toLocaleString("uk-UA")}</b><span>зі знижкою</span></div><div><b>${Math.round(saving / Math.max(deals.length, 1))} ₴</b><span>середня знижка</span></div></div>
+    </section>
+    <div class="sec">${filters()}</div>
+    ${rail("r-deals", "🔥 Найбільші знижки", topDeals)}
+    <section class="sec"><div class="sec-h"><h2>Найдешевше щодня</h2></div><div class="staples">
+      ${staples.map(([c, it]) => `<button class="staple" type="button" data-open="${it.i}">${photo(it)}<div><small>${esc(c)}</small><p>${esc(it.name)}</p></div><span class="pr">${money(it.price)} ₴${logo(it.store)}</span></button>`).join("")}
+    </div></section>
+    ${favs.length ? rail("r-fav", "❤️ Ваше обране", favs, `<a class="link" href="#favorites">Усі</a>`) : ""}
+    ${rail("r-fayno", `${logo("fayno")} Акції Фаїно Маркет`.replace("<img", "<img style=\"display:inline-block;vertical-align:-4px\""), faynos)}
+    <p class="note">Ціни з сайтів магазинів, оновлено ${esc($("updated").textContent.replace("Оновлено ", ""))}. На полиці ціна може трохи відрізнятися.</p>
+  </div>`;
+}
+
+const GROUP_ICON = { "Бакалія": "🍝", "Молочне та яйця": "🥛", "М'ясо та риба": "🥩", "Овочі та фрукти": "🥕", "Хліб та солодощі": "🥖", "Напої": "☕", "Заморожене": "🧊", "Снеки": "🍿", "Алкоголь": "🍷", "Інше": "🛍️" };
+const CAT_ICON = { "Макаронні вироби": "🍝", "Крупи": "🌾", "Каші та сухі сніданки": "🥣", "Борошно": "🌾", "Сіль, цукор": "🧂", "Олія та оцет": "🫒", "Консервація": "🥫", "Варення, мед": "🍯", "Швидкого приготування": "🍜", "Соуси, кетчупи, майонез": "🥫", "Спеції, все для випічки": "🧁",
+  "Молоко, вершки": "🥛", "Кисломолочні напої": "🥛", "Сир кисломолочний, сирки": "🧀", "Сметана": "🥄", "Йогурти, десерти": "🍮", "Масло, маргарин": "🧈", "Яйця": "🥚", "Сири": "🧀",
+  "М'ясо птиці": "🍗", "Свинина, яловичина": "🥩", "Фарш, напівфабрикати": "🍖", "Ковбаси": "🌭", "Сосиски, сардельки": "🌭", "Сало": "🥓", "Риба": "🐟", "Крабові палички": "🦀",
+  "Овочі": "🥕", "Фрукти, ягоди": "🍎", "Зелень, гриби": "🍄", "Горіхи, сухофрукти": "🥜", "Соління": "🥒",
+  "Хліб, батон": "🍞", "Випічка": "🥐", "Хлібці, сушки": "🥨", "Печиво, вафлі": "🍪", "Шоколад, цукерки": "🍫", "Торти, тістечка": "🍰",
+  "Кава": "☕", "Чай": "🍵", "Вода": "💧", "Соки, нектари": "🧃", "Солодка вода": "🥤", "Вареники, пельмені": "🥟", "Морозиво": "🍦", "Овочі заморожені": "🧊", "Чипси, сухарики": "🍟", "Насіння, горішки": "🌻", "Пиво": "🍺", "Вино": "🍷", "Ігристе, шампанське": "🥂", "Горілка та міцний алкоголь": "🥃", "Вермути": "🍸", "Слабоалкогольні, сидр": "🍹", "Безалкогольні пиво й вино": "🧃", "Інше": "🛍️" };
+
+function catalogHome() {
+  const byCat = {};
+  for (const it of vis(ITEMS)) (byCat[it.cat] = byCat[it.cat] || []).push(it);
+  const groups = DATA.groups.map((g, gi) => ({ ...g, gi, cats: g.cats.filter((c) => byCat[c]) })).filter((g) => g.cats.length);
+  const sel = groups.find((g) => g.g === state.group);
+  const deals = vis(ITEMS).filter((it) => it.old);
+  const maxD = deals.reduce((m, it) => Math.max(m, disc(it)), 0);
+  const tile = (c, gi) => {
+    const list = byCat[c].slice().sort((a, b) => a.price - b.price);
+    const pics = list.filter((it) => it.sp).slice(0, 3);
+    const order = pics.length === 3 ? [pics[1], pics[0], pics[2]] : pics;
+    return `<button class="tile" type="button" data-cat="${esc(c)}" style="--tint: var(--g${gi % 9 + 1})">
+      <div class="art"><span class="emo" aria-hidden="true">${CAT_ICON[c] || "🛒"}</span>${order.map((it) => photo(it)).join("")}</div>
+      <div class="txt"><b>${esc(c)}</b><span class="from">від ${money(list[0].price)} ₴${list[0].perKg ? "/кг" : ""}</span><small>${list.length} товарів</small></div></button>`;
+  };
+  if (sel) {
+    return `<div class="view">
+      <div class="crumbs"><button class="round" type="button" data-back aria-label="Назад">←</button><h2>${GROUP_ICON[sel.g] || ""} ${esc(sel.g)}</h2></div>
+      ${filters()}
+      <div class="tiles" style="margin-top:12px">${sel.cats.map((c) => tile(c, sel.gi)).join("")}</div></div>`;
+  }
+  const gtile = (g) => {
+    const list = g.cats.flatMap((c) => byCat[c]);
+    const pics = g.cats.map((c) => byCat[c].filter((it) => it.sp).sort((a, b) => a.price - b.price)[0]).filter(Boolean).slice(0, 3);
+    const order = pics.length === 3 ? [pics[1], pics[0], pics[2]] : pics;
+    return `<button class="tile group-tile" type="button" data-group="${esc(g.g)}" style="--tint: var(--g${g.gi % 9 + 1})">
+      <div class="art"><span class="emo" aria-hidden="true">${GROUP_ICON[g.g] || "🛒"}</span>${order.map((it) => photo(it)).join("")}</div>
+      <div class="txt"><b>${esc(g.g)}</b><small>${g.cats.length} ${g.cats.length === 1 ? "категорія" : g.cats.length < 5 ? "категорії" : "категорій"} · ${list.length.toLocaleString("uk-UA")} товарів</small>
+      <span class="from">${g.cats.slice(0, 3).join(", ")}${g.cats.length > 3 ? "…" : ""}</span></div></button>`;
+  };
+  return `<div class="view">
+    <div class="sec" style="margin-top:12px">${filters()}</div>
+    <button class="promo" type="button" data-cat="__deals"><div><b>Усі акції</b><span>${deals.length.toLocaleString("uk-UA")} товарів зі знижкою в ${new Set(deals.map((d) => d.store)).size} магазинах</span></div><span class="pct">−${maxD}%</span></button>
+    <div class="tiles" style="margin-top:14px">${groups.map(gtile).join("")}</div>
+  </div>`;
+}
+
+function listView(title, list, back = true) {
+  const items = vis(list).sort(cmp);
+  const best = {};
+  for (const it of items) if (!best[it.store] || it.price < best[it.store].price) best[it.store] = it;
+  const bests = Object.values(best).sort((a, b) => a.price - b.price);
+  const shown = items.slice(0, state.shown);
+  return `<div class="view">
+    <div class="crumbs">${back ? `<button class="round" type="button" data-back aria-label="Назад">←</button>` : ""}<h2>${esc(title)}</h2></div>
+    ${filters()}
+    ${bests.length > 1 ? `<div class="best">${bests.map((it, i) => `<button type="button" class="${i === 0 ? "win" : ""}" data-open="${it.i}"><span>${logo(it.store, "lg")}${esc(sName(it.store))}${i === 0 ? " · найдешевше" : ""}</span><strong>від ${money(it.price)} ₴${it.perKg ? "/кг" : ""}</strong><em>${esc(it.name)}</em></button>`).join("")}</div>` : ""}
+    <div class="tools"><span>${items.length} товарів</span>
+      <label>Сортувати <select id="sort">
+        <option value="price" ${state.sort === "price" ? "selected" : ""}>за ціною упаковки</option>
+        <option value="unit" ${state.sort === "unit" ? "selected" : ""}>за ціною за кг/л</option>
+        <option value="deal" ${state.sort === "deal" ? "selected" : ""}>за знижкою</option>
+      </select></label></div>
+    ${shown.length ? `<div class="grid">${shown.map((it, i) => card(it, i === 0 && state.sort !== "deal")).join("")}</div>` : `<div class="empty"><span class="ico">🔍</span><b>Нічого не знайшлося</b><span>Спробуйте інше слово або увімкніть інші магазини.</span></div>`}
+    ${items.length > shown.length ? `<button class="more" type="button" data-more>Показати ще ${Math.min(PAGE, items.length - shown.length)} з ${items.length - shown.length}</button>` : ""}
+  </div>`;
+}
+
+function basketPlan(lines) {
+  const stores = Object.keys(DATA.stores).filter((k) => DATA.stores[k].count > 0 && !state.off.has(k) && (!state.deliveryOnly || DATA.stores[k].delivery));
+  const asIs = lines.reduce((s, [it, q]) => s + it.price * q, 0);
+  const perStore = stores.map((k) => {
+    let total = 0, missing = 0;
+    for (const [it, q] of lines) {
+      const alt = it.store === k ? it : cheapestSimilar(it, k);
+      if (alt) total += alt.price * q; else missing++;
+    }
+    return { k, total, missing };
+  }).filter((x) => x.missing < lines.length).sort((a, b) => a.missing - b.missing || a.total - b.total);
+  const optimal = lines.map(([it, q]) => {
+    let best = allowed(it) ? it : null;
+    for (const o of similar(it, { limit: 30 })) if (!best || o.price < best.price) best = o;
+    return [it, q, best || it];
+  });
+  const optTotal = optimal.reduce((s, [, q, b]) => s + b.price * q, 0);
+  const optStores = [...new Set(optimal.map((x) => x[2].store))];
+  return { asIs, perStore, optimal, optTotal, optStores };
+}
+
+function basketView() {
+  const lines = Object.entries(basket).map(([k, q]) => [BYKEY.get(k), q]).filter(([it]) => it);
+  if (!lines.length) return `<div class="view"><div class="empty"><span class="ico">🛒</span><b>Кошик порожній</b><span>Додавайте товари кнопкою «+». Я порахую, у якому магазині весь кошик вийде найдешевше, і підкажу дешевші заміни.</span><a class="cta" href="#home" style="max-width:260px;text-decoration:none">До вигоди дня</a></div></div>`;
+  const p = basketPlan(lines);
+  const save = p.asIs - p.optTotal;
+  const groups = {};
+  for (const l of lines) (groups[l[0].store] = groups[l[0].store] || []).push(l);
+  const optByKey = new Map(p.optimal.map(([it, , b]) => [it.key, b]));
+  return `<div class="view">
+    <div class="crumbs"><h2>Розумний кошик</h2></div>
+    ${filters()}
+    <section class="plan">
+      <h2>Де купити найдешевше</h2>
+      <div class="opt"><span class="multi">${[...new Set(lines.map((l) => l[0].store))].map((k) => logo(k, "lg")).join("")}</span><div><div class="t">Як зараз у кошику</div><div class="s">${lines.length} товарів</div></div><div class="v">${money(p.asIs)} ₴</div></div>
+      ${p.perStore.map((x) => `<div class="opt"><span>${logo(x.k, "lg")}</span><div><div class="t">Усе в ${esc(sName(x.k))}</div><div class="s">${x.missing ? `немає схожих для ${x.missing} з ${lines.length}` : "є все або схожі заміни"}</div></div><div class="v">${money(x.total)} ₴${x.missing ? "" : (p.asIs - x.total > 0.5 ? `<small>−${money(p.asIs - x.total)} ₴</small>` : "")}</div></div>`).join("")}
+      <div class="opt win"><span class="multi">${p.optStores.map((k) => logo(k, "lg")).join("")}</span><div><div class="t">Оптимально</div><div class="s">кожен товар там, де найдешевше</div></div><div class="v">${money(p.optTotal)} ₴${save > 0.5 ? `<small>економія ${money(save)} ₴</small>` : ""}</div></div>
+      ${save > 0.5 ? `<button class="cta" type="button" data-optimize>Замінити на найдешевші (−${money(save)} ₴)</button>` : ""}
+    </section>
+    ${Object.entries(groups).map(([k, ls]) => `<section class="bgroup"><div class="bgroup-h">${logo(k, "lg")}${esc(sName(k))}<small>${money(ls.reduce((s, [it, q]) => s + it.price * q, 0))} ₴</small></div>
+      ${ls.map(([it, q]) => { const b = optByKey.get(it.key); const cheaper = b && b !== it && b.price < it.price - 0.005;
+        return `<div class="row">${photo(it).replace('class="ph', `data-open="${it.i}" class="ph`)}<div><div class="nm">${esc(it.name)}</div><div class="pp">${money(it.price)} ₴${it.perKg ? "/кг" : ""}${q > 1 ? ` × ${q} = ${money(it.price * q)} ₴` : ""}</div></div>
+          <div class="r">${addCtl(it)}<a class="link" href="${esc(it.url)}" target="_blank" rel="noopener">${DATA.stores[it.store].delivery ? "Замовити ↗" : "На сайті ↗"}</a></div>
+          ${cheaper ? `<div class="swap">${logo(b.store)}<span>Дешевше: ${esc(b.name)} — <b>${money(b.price)} ₴</b> (−${money(it.price - b.price)})</span><button type="button" data-swap="${it.i}" data-to="${b.i}">Замінити</button></div>` : ""}
+        </div>`; }).join("")}
+    </section>`).join("")}
+    <div style="margin-top:16px;display:flex;gap:8px;justify-content:center">${state.confirmClear
+      ? `<span style="align-self:center;color:var(--muted)">Очистити кошик?</span><button class="ghost" type="button" data-clear="yes" style="color:var(--deal)">Так, очистити</button><button class="ghost" type="button" data-clear="no">Ні</button>`
+      : `<button class="ghost" type="button" data-clear="ask">Очистити кошик</button>`}</div>
+  </div>`;
+}
+
+function favView() {
+  const favs = ITEMS.filter((it) => fav.has(it.key));
+  if (!favs.length) return `<div class="view"><div class="empty"><span class="ico">❤️</span><b>Тут будуть обрані товари</b><span>Натисніть сердечко на картці. Тут видно, як змінюється їхня ціна з кожним оновленням.</span></div></div>`;
+  const down = favs.filter((it) => it.h && it.h.length > 1 && it.price < it.h[it.h.length - 2][1]).length;
+  return `<div class="view"><div class="crumbs"><h2>Обране</h2></div>
+    <p style="color:var(--muted);margin:0 0 12px">${favs.length} товарів${down ? ` · подешевшало: <b style="color:var(--accent)">${down}</b>` : ""}</p>
+    <div class="grid">${favs.sort((a, b) => a.price - b.price).map((it) => card(it)).join("")}</div></div>`;
+}
+
+function chart(it) {
+  const h = it.h || [];
+  if (h.length < 2) return `<div class="panel chart"><h3>Історія ціни</h3><p style="margin:0;color:var(--muted);font-size:.86rem">Зараз ${money(it.price)} ₴. Графік з'явиться, коли ціна зміниться після наступних оновлень.</p></div>`;
+  const pts = [...h, [DATA.updated.slice(0, 10), it.price]];
+  const W = 320, H = 110, P = 8;
+  const t0 = new Date(pts[0][0]).getTime(), t1 = Math.max(new Date(pts[pts.length - 1][0]).getTime(), t0 + 864e5);
+  const vals = pts.map((p) => p[1]), lo = Math.min(...vals), hi = Math.max(...vals), span = hi - lo || 1;
+  const X = (d) => P + (new Date(d).getTime() - t0) / (t1 - t0) * (W - 2 * P);
+  const Y = (v) => H - P - (v - lo) / span * (H - 2 * P - 14);
+  let d = `M${X(pts[0][0])},${Y(pts[0][1])}`;
+  for (let i = 1; i < pts.length; i++) d += ` H${X(pts[i][0])} V${Y(pts[i][1])}`;
+  const last = pts[pts.length - 1];
+  return `<div class="panel chart"><h3>Історія ціни</h3>
+    <svg viewBox="0 0 ${W} ${H}" role="img" aria-label="Графік зміни ціни">
+      <line x1="${P}" x2="${W - P}" y1="${Y(lo)}" y2="${Y(lo)}" stroke="var(--line)" stroke-dasharray="3 4"/>
+      <path d="${d} V${H - P} H${X(pts[0][0])} Z" fill="var(--accent-soft)" stroke="none"/>
+      <path d="${d}" fill="none" stroke="var(--accent)" stroke-width="2.5" stroke-linejoin="round"/>
+      <circle cx="${X(last[0])}" cy="${Y(last[1])}" r="4.5" fill="var(--accent)" stroke="var(--surface)" stroke-width="2"/>
+    </svg>
+    <div class="cap"><span>${new Date(pts[0][0]).toLocaleDateString("uk-UA", { day: "numeric", month: "short" })}</span><span>мін ${money(lo)} · макс ${money(hi)} ₴</span><span>сьогодні</span></div></div>`;
+}
+
+function sheetHTML(it) {
+  const sims = similar(it, { limit: 12 });
+  const cheaper = sims.filter((o) => o.price < it.price).length;
+  return `<div class="scrim" data-close></div>
+  <div class="sheet gutter" role="dialog" aria-modal="true" aria-label="${esc(it.name)}">
+    <div class="inner">
+      <div class="grab"></div>
+      <button class="round close" type="button" data-close aria-label="Закрити">✕</button>
+      <div class="sheet-top">${photo(it)}<div>
+        <div class="store" style="margin-bottom:6px">${logo(it.store, "lg")}<span>${esc(sName(it.store))}</span><span class="tag ${DATA.stores[it.store].delivery ? "np" : "shop"}">${DATA.stores[it.store].delivery ? "доставка НП" : "у магазині"}</span></div>
+        <h2>${esc(it.name)}</h2>
+        <div class="big${it.old ? " sale" : ""}">${money(it.price)} ₴${it.perKg ? "<small style=\"font-size:.9rem\">/кг</small>" : ""}</div>
+        <div class="per">${it.old ? `<s>${money(it.old)} ₴</s> · −${disc(it)}% · ` : ""}${it.unitPrice != null && !it.perKg ? `${money(it.unitPrice)} ₴/${it.unit}` : ""}${it.until ? ` · акція ${esc(it.until)}` : ""}${it.appOnly ? " · ціна в застосунку" : ""}</div>
+      </div></div>
+      <div class="actions">
+        <a class="cta" href="${esc(it.url)}" target="_blank" rel="noopener">${DATA.stores[it.store].delivery ? "Замовити на сайті ↗" : "Дивитися на сайті ↗"}</a>
+        ${addCtl(it)}
+        <button class="heart" style="position:static;box-shadow:none;border:1px solid var(--line)" type="button" data-fav="${it.i}" aria-pressed="${fav.has(it.key)}" aria-label="В обране"><svg width="18" height="18" viewBox="0 0 24 24" fill="${fav.has(it.key) ? "currentColor" : "none"}" stroke="currentColor" stroke-width="2"><path d="M12 20s-7-4.4-7-10a4 4 0 0 1 7-2.6A4 4 0 0 1 19 10c0 5.6-7 10-7 10z"/></svg></button>
+      </div>
+      ${chart(it)}
+      ${sims.length ? `<div><div class="sec-h"><h2 style="font-family:var(--font-display);font-weight:500;font-size:1rem">Схожі товари${cheaper ? ` · дешевше: ${cheaper}` : ""}</h2></div><div class="rail">${sims.map((o) => card(o)).join("")}</div></div>` : `<div class="panel"><h3>Схожі товари</h3><p style="margin:0;color:var(--muted);font-size:.86rem">Схожих товарів в інших магазинах не знайшлося.</p></div>`}
+    </div>
+  </div>`;
+}
+
+/* ---------- render ---------- */
+function render() {
+  if (!DATA) return;
+  let html;
+  if (state.q.trim().length >= 2) {
+    const words = norm(state.q).split(/\s+/).filter(Boolean);
+    html = listView(`Пошук: «${state.q.trim()}»`, ITEMS.filter((it) => words.every((w) => it._n.includes(w))), false);
+  } else if (state.route === "catalog") {
+    html = state.cat === "__deals" ? listView("Усі акції", ITEMS.filter((it) => it.old))
+      : state.cat ? listView(state.cat, BYCAT.get(state.cat) || []) : catalogHome();
+  } else if (state.route === "basket") html = basketView();
+  else if (state.route === "favorites") html = favView();
+  else html = homeView();
+  $("view").innerHTML = html;
+  for (const t of document.querySelectorAll(".tab")) t.setAttribute("aria-current", t.dataset.tab === state.route && !state.q ? "page" : "false");
+  const n = Object.values(basket).reduce((s, q) => s + q, 0), c = $("bcount");
+  c.hidden = !n; if (c.textContent !== String(n)) { c.textContent = n; c.classList.remove("bump"); void c.offsetWidth; c.classList.add("bump"); }
+  renderSheet();
+}
+function renderSheet() {
+  const it = state.sheet != null ? ITEMS[state.sheet] : null;
+  const root = $("sheetRoot");
+  if (!it) { root.innerHTML = ""; document.body.style.overflow = ""; return; }
+  const scroll = root.querySelector(".sheet")?.scrollTop || 0;
+  const same = root.dataset.i === String(it.i);
+  root.innerHTML = sheetHTML(it); root.dataset.i = it.i;
+  const sh = root.querySelector(".sheet");
+  if (same) { sh.style.animation = "none"; root.querySelector(".scrim").style.animation = "none"; sh.scrollTop = scroll; }
+  document.body.style.overflow = "hidden";
+}
+function openSheet(i) { state.sheet = i; renderSheet(); }
+function closeSheet() { state.sheet = null; $("sheetRoot").dataset.i = ""; renderSheet(); }
+
+function go(route) {
+  state.route = ROUTES.includes(route) ? route : "home";
+  state.q = ""; $("q").value = ""; $("clear").hidden = true;
+  if (route !== "catalog" || state.route === "catalog") { state.cat = null; state.group = ""; }
+  state.shown = PAGE; state.confirmClear = false;
+  render(); window.scrollTo({ top: 0 });
+}
+
+/* ---------- events ---------- */
+document.addEventListener("click", (e) => {
+  const el = e.target.closest("[data-inc],[data-dec],[data-fav],[data-open],[data-np],[data-store],[data-cat],[data-back],[data-more],[data-close],[data-swap],[data-optimize],[data-clear],[data-scroll],[data-group],.tab");
+  if (!el) return;
+  const d = el.dataset;
+  if (el.classList.contains("tab")) {
+    e.preventDefault(); closeSheet();
+    if (location.hash === "#" + d.tab) go(d.tab); else location.hash = d.tab;
+    return;
+  }
+  if (d.inc != null) { const it = ITEMS[+d.inc]; basket[it.key] = (basket[it.key] || 0) + 1; saveBasket(); if (basket[it.key] === 1) toast("Додано в кошик"); render(); return; }
+  if (d.dec != null) { const it = ITEMS[+d.dec]; basket[it.key] = (basket[it.key] || 0) - 1; if (basket[it.key] <= 0) delete basket[it.key]; saveBasket(); render(); return; }
+  if (d.fav != null) { const it = ITEMS[+d.fav]; fav.has(it.key) ? fav.delete(it.key) : fav.add(it.key); saveFav(); toast(fav.has(it.key) ? "Додано в обране" : "Прибрано з обраного"); render(); return; }
+  if (d.swap != null) { const a = ITEMS[+d.swap], b = ITEMS[+d.to]; const q = basket[a.key]; delete basket[a.key]; basket[b.key] = (basket[b.key] || 0) + q; saveBasket(); toast("Замінено на дешевший"); render(); return; }
+  if (d.optimize != null) {
+    const lines = Object.entries(basket).map(([k, q]) => [BYKEY.get(k), q]).filter(([it]) => it);
+    const nb = {}; for (const [it, q, b] of basketPlan(lines).optimal) nb[b.key] = (nb[b.key] || 0) + q;
+    basket = nb; saveBasket(); toast("Кошик оптимізовано"); render(); return;
+  }
+  if (d.clear) { if (d.clear === "ask") state.confirmClear = true; else { state.confirmClear = false; if (d.clear === "yes") { basket = {}; saveBasket(); toast("Кошик очищено"); } } render(); return; }
+  if (d.close != null) { closeSheet(); return; }
+  if (d.open != null) { openSheet(+d.open); return; }
+  if (d.np != null) { state.deliveryOnly = !state.deliveryOnly; state.shown = PAGE; savePrefs(); render(); return; }
+  if (d.store) { state.off.has(d.store) ? state.off.delete(d.store) : state.off.add(d.store); state.shown = PAGE; savePrefs(); render(); return; }
+  if (d.cat) { state.route = "catalog"; state.cat = d.cat; state.shown = PAGE; if (location.hash !== "#catalog") history.replaceState(null, "", "#catalog"); render(); window.scrollTo({ top: 0 }); return; }
+  if (d.group != null) { state.group = d.group; state.cat = null; render(); window.scrollTo({ top: 0 }); return; }
+  if (d.back != null) { if (state.cat) state.cat = null; else state.group = ""; state.shown = PAGE; render(); window.scrollTo({ top: 0 }); return; }
+  if (d.more != null) { state.shown += PAGE; render(); return; }
+  if (d.scroll) { const r = $(d.scroll); r.scrollBy({ left: +d.dir * r.clientWidth * 0.85, behavior: "smooth" }); }
+});
+document.addEventListener("change", (e) => { if (e.target.id === "sort") { state.sort = e.target.value; state.shown = PAGE; savePrefs(); render(); } });
+document.addEventListener("keydown", (e) => {
+  if (e.key === "Escape" && state.sheet != null) closeSheet();
+  if ((e.key === "ArrowLeft" || e.key === "ArrowRight") && e.target.classList?.contains("rail")) {
+    e.preventDefault(); e.target.scrollBy({ left: (e.key === "ArrowRight" ? 1 : -1) * e.target.clientWidth * 0.85, behavior: "smooth" });
+  }
+});
+let qt;
+$("q").addEventListener("input", (e) => {
+  clearTimeout(qt); $("clear").hidden = !e.target.value;
+  qt = setTimeout(() => { state.q = e.target.value; state.shown = PAGE; render(); }, 220);
+});
+$("clear").addEventListener("click", () => { state.q = ""; $("q").value = ""; $("clear").hidden = true; render(); $("q").focus(); });
+window.addEventListener("scroll", () => $("appbar").classList.toggle("scrolled", window.scrollY > 4), { passive: true });
+window.addEventListener("hashchange", () => { closeSheet(); go(location.hash.slice(1)); });
+
+/* ---------- load ---------- */
+(async function load() {
+  const p = store.get("prefs3", {});
+  state.deliveryOnly = !!p.deliveryOnly; state.off = new Set(p.off || []); state.sort = p.sort || "price";
+  basket = store.get("basket", {}); fav = new Set(store.get("fav", []));
+  state.route = ROUTES.includes(location.hash.slice(1)) ? location.hash.slice(1) : "home";
+  try {
+    const res = await fetch("prices.json", { cache: "no-cache" });
+    if (!res.ok) throw new Error(res.status);
+    const reader = res.body.getReader(); const chunks = []; let got = 0;
+    for (;;) { const { done, value } = await reader.read(); if (done) break; chunks.push(value); got += value.length; $("prog").style.width = Math.min(95, got / 30000) + "%"; }
+    DATA = JSON.parse(new TextDecoder().decode(await new Blob(chunks).arrayBuffer()));
+    ITEMS = DATA.items;
+    ITEMS.forEach((it, i) => { it.i = i; it.key = it.store + "|" + it.url; BYKEY.set(it.key, it); });
+    prepare();
+    const d = new Date(DATA.updated);
+    $("updated").textContent = `Оновлено ${d.toLocaleDateString("uk-UA", { day: "numeric", month: "long" })}, ${d.toLocaleTimeString("uk-UA", { hour: "2-digit", minute: "2-digit" })}`;
+    render();
+  } catch (err) {
+    $("view").innerHTML = `<div class="empty"><span class="ico">⚠️</span><b>Не вдалося завантажити ціни</b><span>Перевірте інтернет і оновіть сторінку.</span></div>`;
+  }
+})();
+</script>
