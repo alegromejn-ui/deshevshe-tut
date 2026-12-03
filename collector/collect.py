@@ -244,7 +244,8 @@ def maudau_slug(slug, cat_name, by_name):
         for p in d:
             o = p.get("offer") or {}
             title = (p.get("title") or "").strip()
-            if not o.get("available") or not o.get("price") or title.lower().startswith("уцінка"):
+            # товари з redirect_url MAUDAU сам переадресовує на silpo.ua — їх там уже не купити
+            if not o.get("available") or not o.get("price") or p.get("redirect_url") or title.lower().startswith("уцінка"):
                 continue
             c = cat
             if slug == "vyno" and any(k in title.lower() for k in SPARKLING):
