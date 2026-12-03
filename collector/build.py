@@ -51,7 +51,7 @@ MANIFEST = {
     "short_name": "Дешевше",
     "description": "Порівняння цін Сільпо, АТБ і Фаїно Маркет",
     "lang": "uk",
-    "start_url": "./#home",
+    "start_url": "./#catalog",
     "scope": "./",
     "display": "standalone",
     "orientation": "portrait",
