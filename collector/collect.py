@@ -22,13 +22,13 @@ OUT = Path(__file__).resolve().parent.parent / "data" / "prices.json"
 PAUSE = 0.4  # пауза між запитами, щоб не навантажувати сайти
 
 SILPO_API = "https://sf-ecom-api.silpo.ua/v1/uk/branches/{branch}"
-SILPO_BRANCH = "1edb7320-c48d-64da-bd60-29c9aae16dcc"  # Умань, вул. Велика Фонтанна, 31А
+SILPO_BRANCH = "1f1739ad-f1e7-6ba8-bd22-5bd655abd542"  # інтернет-склад (Київ, просп. Бандери, 23) — звідси доставка Новою поштою
 ATB_BASE = "https://www.atbmarket.com"
 ATB_STORE = "1316"  # Жашків, вул. Миру, 7
 FAYNO_BASE = "https://fayno.market"
 
 STORES = {
-    "silpo": {"name": "Сільпо", "delivery": True, "note": "ціни магазину в Умані"},
+    "silpo": {"name": "Сільпо", "delivery": True, "note": "ціни інтернет-магазину (доставка Новою поштою)"},
     "atb": {"name": "АТБ", "delivery": False, "note": "ціни магазину в Жашкові, вул. Миру, 7"},
     "fayno": {"name": "Фаїно Маркет", "delivery": False, "note": "лише акційні товари"},
     "fozzy": {"name": "Fozzy", "delivery": True, "note": "поки не підключено"},
