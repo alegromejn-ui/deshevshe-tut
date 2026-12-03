@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """Збирає ціни з магазинів і зберігає їх у data/prices.json.
 
-Магазини: Сільпо (інтернет-магазин), АТБ (каталог сайту), Фаїно Маркет (лише акції).
+Магазини: Сільпо (інтернет-магазин), MAUDAU, АТБ (каталог сайту), Фаїно Маркет (лише акції).
 Запуск: python3 collector/collect.py
 """
 import html
@@ -15,7 +15,7 @@ from datetime import datetime, timezone
 from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).parent))
-from categories import CATEGORIES, NOT_FOOD, OTHER  # noqa: E402
+from categories import CATEGORIES, MAUDAU, MAUDAU_MAX_PAGES, NOT_FOOD, OTHER  # noqa: E402
 
 UA = "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/130.0 Safari/537.36"
 OUT = Path(__file__).resolve().parent.parent / "data" / "prices.json"
@@ -26,13 +26,14 @@ SILPO_BRANCH = "1f1739ad-f1e7-6ba8-bd22-5bd655abd542"  # інтернет-скл
 ATB_BASE = "https://www.atbmarket.com"
 ATB_STORE = "1316"  # Жашків, вул. Миру, 7
 FAYNO_BASE = "https://fayno.market"
+MAUDAU_API = "https://backend.prod.maudau.click/v1/user"
 
 STORES = {
     "silpo": {"name": "Сільпо", "delivery": True, "note": "ціни інтернет-магазину (доставка Новою поштою)"},
     "atb": {"name": "АТБ", "delivery": False, "note": "ціни магазину в Жашкові, вул. Миру, 7"},
     "fayno": {"name": "Фаїно Маркет", "delivery": False, "note": "лише акційні товари"},
     "fozzy": {"name": "Fozzy", "delivery": True, "note": "поки не підключено"},
-    "maudau": {"name": "MAUDAU", "delivery": True, "note": "поки не підключено"},
+    "maudau": {"name": "MAUDAU", "delivery": True, "note": "маркетплейс, доставка Новою поштою"},
 }
 
 
@@ -229,10 +230,48 @@ def collect_fayno():
     return items
 
 
+# ---------- MAUDAU ----------
+SPARKLING = ("ігрист", "шампан", "просекко", "prosecco", "cava ", "асті", "asti")
+
+
+def collect_maudau():
+    by_name = {c[1]: c for c in CATEGORIES}
+    items, seen = [], set()
+    for slug, cat_name in MAUDAU.items():
+        cat = by_name[cat_name]
+        for page in range(1, MAUDAU_MAX_PAGES.get(slug, 200) + 1):
+            q = urllib.parse.urlencode({"main_category_slug": slug, "per_page": 48, "page": page})
+            d = get(f"{MAUDAU_API}/products?{q}", as_json=True)
+            if not d or not isinstance(d, list):
+                break
+            for p in d:
+                o = p.get("offer") or {}
+                title = (p.get("title") or "").strip()
+                if not o.get("available") or not o.get("price") or p["slug"] in seen or title.lower().startswith("уцінка"):
+                    continue
+                seen.add(p["slug"])
+                c = cat
+                if slug == "vyno" and any(k in title.lower() for k in SPARKLING):
+                    c = by_name["Ігристе, шампанське"]
+                elif slug == "vyno" and "вермут" in title.lower():
+                    c = by_name["Вермути"]
+                img = (p.get("main_photo_sized_urls") or {}).get("md")
+                it = make_item("maudau", c, title, o["price"] / 100, (o.get("old_price") or 0) / 100,
+                               f"https://maudau.com.ua/product/{p['slug']}", img)
+                if it:
+                    if (p.get("brand") or {}).get("title"):
+                        it["brand"] = p["brand"]["title"]
+                    items.append(it)
+            if len(d) < 48:
+                break
+        print(f"  MAUDAU / {slug} → {cat_name}: {sum(1 for i in items if i['cat'] == cat_name)}")
+    return items
+
+
 def main():
     started = time.time()
     all_items, status = [], {}
-    for key, fn in (("silpo", collect_silpo), ("atb", collect_atb), ("fayno", collect_fayno)):
+    for key, fn in (("silpo", collect_silpo), ("maudau", collect_maudau), ("atb", collect_atb), ("fayno", collect_fayno)):
         print(f"== {STORES[key]['name']}")
         try:
             got = fn()
@@ -241,7 +280,7 @@ def main():
         except Exception as e:  # noqa: BLE001
             print(f"  ! помилка: {e}", file=sys.stderr)
             status[key] = {"ok": False, "count": 0, "error": str(e)}
-    for k in ("fozzy", "maudau"):
+    for k in ("fozzy",):
         status[k] = {"ok": False, "count": 0, "error": "сайт блокує автоматичні запити"}
 
     # прибрати дублікати (той самий товар у кількох категоріях магазину)
