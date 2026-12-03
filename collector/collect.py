@@ -234,37 +234,46 @@ def collect_fayno():
 SPARKLING = ("ігрист", "шампан", "просекко", "prosecco", "cava ", "асті", "asti")
 
 
+def maudau_slug(slug, cat_name, by_name):
+    cat, out = by_name[cat_name], []
+    for page in range(1, MAUDAU_MAX_PAGES.get(slug, 25) + 1):
+        q = urllib.parse.urlencode({"main_category_slug": slug, "per_page": 48, "page": page})
+        d = get(f"{MAUDAU_API}/products?{q}", as_json=True)
+        if not d or not isinstance(d, list):
+            break
+        for p in d:
+            o = p.get("offer") or {}
+            title = (p.get("title") or "").strip()
+            if not o.get("available") or not o.get("price") or title.lower().startswith("уцінка"):
+                continue
+            c = cat
+            if slug == "vyno" and any(k in title.lower() for k in SPARKLING):
+                c = by_name["Ігристе, шампанське"]
+            elif slug == "vyno" and "вермут" in title.lower():
+                c = by_name["Вермути"]
+            img = (p.get("main_photo_sized_urls") or {}).get("md")
+            it = make_item("maudau", c, title, o["price"] / 100, (o.get("old_price") or 0) / 100,
+                           f"https://maudau.com.ua/product/{p['slug']}", img)
+            if it:
+                if (p.get("brand") or {}).get("title"):
+                    it["brand"] = p["brand"]["title"]
+                out.append(it)
+        if len(d) < 48:
+            break
+    return out
+
+
 def collect_maudau():
+    from concurrent.futures import ThreadPoolExecutor
     by_name = {c[1]: c for c in CATEGORIES}
     items, seen = [], set()
-    for slug, cat_name in MAUDAU.items():
-        cat = by_name[cat_name]
-        for page in range(1, MAUDAU_MAX_PAGES.get(slug, 200) + 1):
-            q = urllib.parse.urlencode({"main_category_slug": slug, "per_page": 48, "page": page})
-            d = get(f"{MAUDAU_API}/products?{q}", as_json=True)
-            if not d or not isinstance(d, list):
-                break
-            for p in d:
-                o = p.get("offer") or {}
-                title = (p.get("title") or "").strip()
-                if not o.get("available") or not o.get("price") or p["slug"] in seen or title.lower().startswith("уцінка"):
-                    continue
-                seen.add(p["slug"])
-                c = cat
-                if slug == "vyno" and any(k in title.lower() for k in SPARKLING):
-                    c = by_name["Ігристе, шампанське"]
-                elif slug == "vyno" and "вермут" in title.lower():
-                    c = by_name["Вермути"]
-                img = (p.get("main_photo_sized_urls") or {}).get("md")
-                it = make_item("maudau", c, title, o["price"] / 100, (o.get("old_price") or 0) / 100,
-                               f"https://maudau.com.ua/product/{p['slug']}", img)
-                if it:
-                    if (p.get("brand") or {}).get("title"):
-                        it["brand"] = p["brand"]["title"]
-                    items.append(it)
-            if len(d) < 48:
-                break
-        print(f"  MAUDAU / {slug} → {cat_name}: {sum(1 for i in items if i['cat'] == cat_name)}")
+    with ThreadPoolExecutor(4) as ex:
+        results = ex.map(lambda kv: maudau_slug(kv[0], kv[1], by_name), MAUDAU.items())
+        for (slug, cat_name), got in zip(MAUDAU.items(), results):
+            new = [i for i in got if i["url"] not in seen]
+            seen.update(i["url"] for i in new)
+            items.extend(new)
+            print(f"  MAUDAU / {slug} → {cat_name}: {len(new)}")
     return items
 
 
