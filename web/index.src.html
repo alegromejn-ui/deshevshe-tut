@@ -284,6 +284,7 @@ h3.group { font-size: .72rem; letter-spacing: .08em; text-transform: uppercase; 
 
 <nav class="tabbar gutter" aria-label="Розділи">
   <div class="inner">
+    <a class="tab" href="#home" data-tab="home"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round"><path d="M3 11 12 4l9 7"/><path d="M5 10v9a1 1 0 0 0 1 1h4v-6h4v6h4a1 1 0 0 0 1-1v-9"/></svg>Головна</a>
     <a class="tab" href="#catalog" data-tab="catalog"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="3" y="3" width="7" height="7" rx="2"/><rect x="14" y="3" width="7" height="7" rx="2"/><rect x="3" y="14" width="7" height="7" rx="2"/><rect x="14" y="14" width="7" height="7" rx="2"/></svg>Каталог</a>
     <a class="tab" href="#basket" data-tab="basket"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round"><path d="M3 4h2l2.4 11.2a1 1 0 0 0 1 .8h8.9a1 1 0 0 0 1-.8L20 8H6.2"/><circle cx="9" cy="20" r="1.4"/><circle cx="17" cy="20" r="1.4"/></svg>Кошик<span class="cnt" id="bcount" hidden>0</span></a>
     <a class="tab" href="#favorites" data-tab="favorites"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round"><path d="M12 20s-7-4.4-7-10a4 4 0 0 1 7-2.6A4 4 0 0 1 19 10c0 5.6-7 10-7 10z"/></svg>Обране</a>
@@ -298,7 +299,7 @@ const LOGO = __LOGOS__;
 const STORE_COLOR = { silpo: "var(--silpo)", atb: "var(--atb)", fayno: "var(--fayno)", maudau: "var(--maudau)", rozetka: "#05bc52" };
 const STAPLES = ["Молоко, вершки", "Яйця", "Хліб, батон", "Крупи", "Макаронні вироби", "Сіль, цукор", "Олія та оцет", "Масло, маргарин", "Сири", "Овочі", "Кава", "Чай"];
 const PAGE = 40;
-const ROUTES = ["catalog", "basket", "favorites"];
+const ROUTES = ["home", "catalog", "basket", "favorites"];
 
 let DATA = null, ITEMS = [], BYKEY = new Map(), BYCAT = new Map();
 const state = { route: "catalog", group: "", cat: null, q: "", deliveryOnly: false, off: new Set(), sort: "price", shown: PAGE, sheet: null, confirmClear: false };
@@ -468,8 +469,16 @@ function catalogHome() {
   return `<div class="view">
     <div class="sec" style="margin-top:12px">${filters()}</div>
     <button class="promo" type="button" data-cat="__deals"><div><b>Усі акції</b><span>${deals.length.toLocaleString("uk-UA")} товарів зі знижкою в ${new Set(deals.map((d) => d.store)).size} магазинах</span></div><span class="pct">−${maxD}%</span></button>
-    ${hotRails(deals)}
     <div class="tiles" style="margin-top:14px">${groups.map(gtile).join("")}</div>
+  </div>`;
+}
+function homeView() {
+  const deals = vis(ITEMS).filter((it) => it.old);
+  const maxD = deals.reduce((m, it) => Math.max(m, disc(it)), 0);
+  return `<div class="view">
+    <div class="sec" style="margin-top:12px">${filters()}</div>
+    <button class="promo" type="button" data-cat="__deals"><div><b>Усі акції</b><span>${deals.length.toLocaleString("uk-UA")} товарів зі знижкою в ${new Set(deals.map((d) => d.store)).size} магазинах</span></div><span class="pct">−${maxD}%</span></button>
+    ${hotRails(deals)}
   </div>`;
 }
 function hotRails(deals) {
@@ -625,7 +634,7 @@ function render() {
       : state.cat ? listView(state.cat, BYCAT.get(state.cat) || []) : catalogHome();
   } else if (state.route === "basket") html = basketView();
   else if (state.route === "favorites") html = favView();
-  else html = catalogHome();
+  else html = homeView();
   $("view").innerHTML = html;
   for (const t of document.querySelectorAll(".tab")) t.setAttribute("aria-current", t.dataset.tab === state.route && !state.q ? "page" : "false");
   const n = Object.values(basket).reduce((s, q) => s + q, 0), c = $("bcount");
@@ -647,7 +656,7 @@ function openSheet(i) { state.sheet = i; renderSheet(); }
 function closeSheet() { state.sheet = null; $("sheetRoot").dataset.i = ""; renderSheet(); }
 
 function go(route) {
-  state.route = ROUTES.includes(route) ? route : "catalog";
+  state.route = ROUTES.includes(route) ? route : "home";
   state.q = ""; $("q").value = ""; $("clear").hidden = true;
   if (route !== "catalog" || state.route === "catalog") { state.cat = null; state.group = ""; }
   state.shown = PAGE; state.confirmClear = false;
@@ -678,8 +687,9 @@ document.addEventListener("click", (e) => {
   if (d.open != null) { openSheet(+d.open); return; }
   if (d.np != null) { state.deliveryOnly = !state.deliveryOnly; state.shown = PAGE; savePrefs(); render(); return; }
   if (d.store) { state.off.has(d.store) ? state.off.delete(d.store) : state.off.add(d.store); state.shown = PAGE; savePrefs(); render(); return; }
-  if (d.cat) { state.route = "catalog"; state.cat = d.cat; state.shown = PAGE; if (location.hash !== "#catalog") history.replaceState(null, "", "#catalog"); render(); window.scrollTo({ top: 0 }); return; }
+  if (d.cat) { state.fromHome = state.route === "home" && !state.q; state.route = "catalog"; state.cat = d.cat; state.shown = PAGE; if (location.hash !== "#catalog") history.replaceState(null, "", "#catalog"); render(); window.scrollTo({ top: 0 }); return; }
   if (d.group != null) { state.group = d.group; state.cat = null; render(); window.scrollTo({ top: 0 }); return; }
+  if (d.back != null && state.cat && state.fromHome) { state.fromHome = false; history.replaceState(null, "", "#home"); go("home"); return; }
   if (d.back != null) { if (state.cat) state.cat = null; else state.group = ""; state.shown = PAGE; render(); window.scrollTo({ top: 0 }); return; }
   if (d.more != null) { state.shown += PAGE; render(); return; }
   if (d.scroll) { const r = $(d.scroll); r.scrollBy({ left: +d.dir * r.clientWidth * 0.85, behavior: "smooth" }); }
@@ -705,7 +715,7 @@ window.addEventListener("hashchange", () => { closeSheet(); go(location.hash.sli
   const p = store.get("prefs4", null) || { ...store.get("prefs3", {}), deliveryOnly: false };
   state.deliveryOnly = false; state.off = new Set(p.off || []); state.sort = p.sort || "price";
   basket = store.get("basket", {}); fav = new Set(store.get("fav", []));
-  state.route = ROUTES.includes(location.hash.slice(1)) ? location.hash.slice(1) : "catalog";
+  state.route = ROUTES.includes(location.hash.slice(1)) ? location.hash.slice(1) : "home";
   let text = null;
   for (let a = 0; a < 3 && !text; a++) {
     try {
