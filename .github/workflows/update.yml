@@ -58,5 +58,17 @@ jobs:
         with:
           path: site
 
+      - name: Зачекати, поки GitHub зареєструє архів
+        run: sleep 30
+
       - id: deploy
+        continue-on-error: true
+        uses: actions/deploy-pages@v4
+
+      - name: Повторна спроба публікації
+        if: steps.deploy.outcome == 'failure'
+        run: sleep 60
+
+      - id: deploy2
+        if: steps.deploy.outcome == 'failure'
         uses: actions/deploy-pages@v4
