@@ -15,7 +15,7 @@ from datetime import datetime, timezone
 from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).parent))
-from categories import CATEGORIES, MAUDAU, MAUDAU_MAX_PAGES, NOT_FOOD, OTHER  # noqa: E402
+from categories import CATEGORIES, MAUDAU, MAUDAU_MAX_PAGES, NOT_FOOD, OTHER, ROZETKA, ROZETKA_PER_CAT  # noqa: E402
 
 UA = "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/130.0 Safari/537.36"
 OUT = Path(__file__).resolve().parent.parent / "data" / "prices.json"
@@ -27,11 +27,15 @@ ATB_BASE = "https://www.atbmarket.com"
 ATB_STORE = "1316"  # Жашків, вул. Миру, 7
 FAYNO_BASE = "https://fayno.market"
 MAUDAU_API = "https://backend.prod.maudau.click/v1/user"
+RZ_SEARCH = "https://search.rozetka.com.ua/ua/search/api/v6/"
+RZ_GOODS = "https://product-api.rozetka.com.ua/v4/goods/get-main"
+RZ_FOOD = ".4626923."  # розділ «Алкогольні напої та продукти харчування»
 
 STORES = {
     "silpo": {"name": "Сільпо", "delivery": True, "note": "ціни інтернет-магазину (доставка Новою поштою)"},
     "atb": {"name": "АТБ", "delivery": False, "note": "ціни магазину в Жашкові, вул. Миру, 7"},
     "fayno": {"name": "Фаїно Маркет", "delivery": False, "note": "лише акційні товари"},
+    "rozetka": {"name": "Rozetka", "delivery": True, "note": "популярні товари з пошуку Rozetka"},
     "fozzy": {"name": "Fozzy", "delivery": True, "note": "поки не підключено"},
     "maudau": {"name": "MAUDAU", "delivery": True, "note": "маркетплейс, доставка Новою поштою"},
 }
@@ -278,10 +282,55 @@ def collect_maudau():
     return items
 
 
+# ---------- Rozetka ----------
+def rozetka_ids(query, limit):
+    ids = []
+    for page in range(1, 6):
+        q = urllib.parse.urlencode({"front-type": "xl", "country": "UA", "lang": "ua", "text": query, "page": page})
+        d = (get(f"{RZ_SEARCH}?{q}", as_json=True) or {}).get("data") or {}
+        goods = d.get("goods") or []
+        ids += [g["id"] for g in goods if g.get("id") not in ids]
+        if len(ids) >= limit or page >= ((d.get("pagination") or {}).get("total_pages") or 0):
+            break
+    return ids
+
+
+def rozetka_item(gid, cat):
+    q = urllib.parse.urlencode({"front-type": "xl", "country": "UA", "lang": "ua", "goodsId": gid})
+    d = (get(f"{RZ_GOODS}?{q}", as_json=True) or {}).get("data") or {}
+    if d.get("sell_status") != "available" or d.get("is_markdown") or RZ_FOOD not in (d.get("mpath") or ""):
+        return None
+    title = re.sub(r"\s*\([^)]*\d{6,}[^)]*\)\s*$", "", d.get("title") or "").strip()  # прибрати штрихкод у дужках
+    if any(k in title.lower() for k in NOT_FOOD):
+        return None
+    img = ((d.get("images") or [{}])[0].get("medium") or {}).get("url")
+    it = make_item("rozetka", cat, title, d.get("price"), d.get("old_price"), d.get("href"), img)
+    if it and d.get("brand"):
+        it["brand"] = d["brand"]
+    return it
+
+
+def collect_rozetka():
+    from concurrent.futures import ThreadPoolExecutor
+    by_name = {c[1]: c for c in CATEGORIES}
+    items, seen = [], set()
+    with ThreadPoolExecutor(8) as ex:
+        for cat_name, queries in ROZETKA.items():
+            ids = []
+            for qtext in queries:
+                ids += [i for i in rozetka_ids(qtext, ROZETKA_PER_CAT) if i not in seen and i not in ids]
+            ids = ids[:ROZETKA_PER_CAT * 2]
+            seen.update(ids)
+            got = [it for it in ex.map(lambda g: rozetka_item(g, by_name[cat_name]), ids) if it][:ROZETKA_PER_CAT]
+            items += got
+            print(f"  Rozetka / {cat_name}: {len(got)}")
+    return items
+
+
 def main():
     started = time.time()
     all_items, status = [], {}
-    for key, fn in (("silpo", collect_silpo), ("maudau", collect_maudau), ("atb", collect_atb), ("fayno", collect_fayno)):
+    for key, fn in (("silpo", collect_silpo), ("maudau", collect_maudau), ("rozetka", collect_rozetka), ("atb", collect_atb), ("fayno", collect_fayno)):
         print(f"== {STORES[key]['name']}")
         try:
             got = fn()
