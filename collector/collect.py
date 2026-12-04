@@ -36,7 +36,6 @@ STORES = {
     "atb": {"name": "АТБ", "delivery": False, "note": "ціни магазину в Жашкові, вул. Миру, 7"},
     "fayno": {"name": "Фаїно Маркет", "delivery": False, "note": "лише акційні товари"},
     "rozetka": {"name": "Rozetka", "delivery": True, "note": "популярні товари з пошуку Rozetka"},
-    "fozzy": {"name": "Fozzy", "delivery": True, "note": "поки не підключено"},
     "maudau": {"name": "MAUDAU", "delivery": True, "note": "маркетплейс, доставка Новою поштою"},
 }
 
@@ -339,8 +338,6 @@ def main():
         except Exception as e:  # noqa: BLE001
             print(f"  ! помилка: {e}", file=sys.stderr)
             status[key] = {"ok": False, "count": 0, "error": str(e)}
-    for k in ("fozzy",):
-        status[k] = {"ok": False, "count": 0, "error": "сайт блокує автоматичні запити"}
 
     # прибрати дублікати (той самий товар у кількох категоріях магазину)
     uniq = {}
