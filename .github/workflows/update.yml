@@ -26,6 +26,31 @@ jobs:
       url: ${{ steps.deploy.outputs.page_url }}
     steps:
       - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+
+      - name: Що оновлювати
+        id: mode
+        run: |
+          mode=full
+          if [ "${{ github.event_name }}" = "push" ] && [ -n "${{ github.event.before }}" ] \
+             && git cat-file -e "${{ github.event.before }}" 2>/dev/null \
+             && ! git diff --name-only "${{ github.event.before }}" "${{ github.sha }}" | grep -q '^collector/\(collect\|categories\|images\)\.py$'; then
+            mode=fast
+          fi
+          echo "mode=$mode" >> "$GITHUB_OUTPUT"
+          echo "Режим: $mode"
+
+      - name: Останні зібрані дані (для швидкої публікації)
+        if: steps.mode.outputs.mode == 'fast'
+        id: sitedata
+        uses: actions/cache/restore@v4
+        with:
+          path: |
+            site/prices.json
+            site/img
+          key: site-data-none
+          restore-keys: site-data-
 
       - uses: actions/setup-python@v5
         with:
@@ -35,6 +60,7 @@ jobs:
         run: pip install pillow==11.0.0
 
       - name: Кеш фото товарів
+        if: steps.mode.outputs.mode == 'full' || steps.sitedata.outputs.cache-matched-key == ''
         uses: actions/cache@v4
         with:
           path: data/img_cache
@@ -42,9 +68,25 @@ jobs:
           restore-keys: img-cache-
 
       - name: Зібрати ціни, фото і сайт
+        if: steps.mode.outputs.mode == 'full' || steps.sitedata.outputs.cache-matched-key == ''
+        id: full
         run: ./update.sh
 
+      - name: Лише перебудувати сайт (ціни з останнього збору)
+        if: steps.full.conclusion == 'skipped'
+        run: python3 collector/build.py
+
+      - name: Запам'ятати зібрані дані
+        if: steps.full.conclusion == 'success'
+        uses: actions/cache/save@v4
+        with:
+          path: |
+            site/prices.json
+            site/img
+          key: site-data-${{ github.run_id }}
+
       - name: Зберегти історію цін
+        if: steps.full.conclusion == 'success'
         run: |
           git config user.name "price-bot"
           git config user.email "price-bot@users.noreply.github.com"
