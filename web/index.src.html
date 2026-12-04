@@ -580,7 +580,7 @@ function catalogsView() {
   return `<div class="view">${stores.map((k) => `<section class="sec"><div class="sec-h"><h2 style="display:flex;align-items:center;gap:8px">${logo(k)}${esc(sName(k))}</h2></div>
     <div class="cats-grid">${list.filter((c) => c.store === k).map((c) => `<a class="mag" href="${esc(c.url)}" target="_blank" rel="noopener">
       <div class="cv"><img src="${esc(c.cover)}" alt="" loading="lazy" referrerpolicy="no-referrer"></div><b>${esc(c.title)}</b><small>${esc(c.dates)}</small></a>`).join("")}</div></section>`).join("")}
-    <p class="note" style="margin-top:18px">Каталоги відкриваються на сайтах магазинів.</p></div>`;
+    <p class="note" style="margin-top:18px">Каталоги відкриваються на сайтах магазинів, Сільпо і Фаїно — на lovesales.com.ua.</p></div>`;
 }
 function favView() {
   const favs = ITEMS.filter((it) => fav.has(it.key));

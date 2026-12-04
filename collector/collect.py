@@ -400,9 +400,39 @@ def catalogs_varus():
     return out
 
 
+def catalogs_lovesales(slug, store, label):
+    """Каталоги магазинів, які не дають їх на своєму сайті (агрегатор lovesales.com.ua)."""
+    s = get(f"https://www.lovesales.com.ua/aktsiyni-katalogy/{slug}") or ""
+    out, seen = [], set()
+    for m in re.finditer(rf'href="(/aktsiyni-katalogy/{slug}/{slug}-(\d\d)-(\d\d)-(\d\d)-(\d\d)-(\d\d)-(\d\d)-([a-z]+)/1)"', s):
+        path, d1, m1, _, d2, m2, y2, code = m.groups()
+        if path in seen or y2 == "99":  # 99 — безстрокові банківські/реферальні акції
+            continue
+        seen.add(path)
+        text = html.unescape(re.sub(r"\s+", " ", re.sub(r"<[^>]+>", " ", s[m.end():m.end() + 1500])))
+        title = re.split(r"Пропозиція дійсна|До кінця", text)[0]
+        title = re.sub(r"^\W*(Нові акції!)?\s*(Онлайн)?\s*", "", title.strip().lstrip(">").strip())
+        title = title.replace(label, "", 1).strip(" -—") or "Каталог"
+        pat = rf'https://app\.lovesalesua\.com/[^"\\]*_{code}/image00\.webp'
+        cover = re.search(pat, s) or re.search(pat, get("https://www.lovesales.com.ua" + path) or "")
+        if not cover:
+            continue
+        out.append({"store": store, "title": title, "dates": f"{d1}.{m1} – {d2}.{m2}",
+                    "cover": cover.group(0), "url": "https://www.lovesales.com.ua" + path})
+    return out
+
+
+def catalogs_silpo():
+    return catalogs_lovesales("silpo", "silpo", "Сільпо")
+
+
+def catalogs_fayno():
+    return catalogs_lovesales("fainomarket", "fayno", "Файно маркет")
+
+
 def collect_catalogs():
     out = []
-    for fn in (catalogs_atb, catalogs_varus):
+    for fn in (catalogs_atb, catalogs_silpo, catalogs_fayno, catalogs_varus):
         try:
             got = fn()
             print(f"  {fn.__name__}: {len(got)}")
