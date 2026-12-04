@@ -15,7 +15,7 @@ from datetime import datetime, timezone
 from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).parent))
-from categories import CATEGORIES, MAUDAU, MAUDAU_MAX_PAGES, NOT_FOOD, OTHER, ROZETKA, ROZETKA_PER_CAT  # noqa: E402
+from categories import CATEGORIES, MAUDAU, MAUDAU_MAX_PAGES, NOT_FOOD, OTHER, ROZETKA, ROZETKA_PER_CAT, VARUS  # noqa: E402
 
 UA = "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/130.0 Safari/537.36"
 OUT = Path(__file__).resolve().parent.parent / "data" / "prices.json"
@@ -29,12 +29,14 @@ FAYNO_BASE = "https://fayno.market"
 MAUDAU_API = "https://backend.prod.maudau.click/v1/user"
 RZ_SEARCH = "https://search.rozetka.com.ua/ua/search/api/v6/"
 RZ_GOODS = "https://product-api.rozetka.com.ua/v4/goods/get-main"
-RZ_FOOD = ".4626923."  # розділ «Алкогольні напої та продукти харчування»
+RZ_FOOD = ".4626923."
+VARUS_API = "https://varus.ua/api/catalog/vue_storefront_catalog_2/product_v2/_search"  # розділ «Алкогольні напої та продукти харчування»
 
 STORES = {
     "silpo": {"name": "Сільпо", "delivery": True, "note": "ціни інтернет-магазину (доставка Новою поштою)"},
     "atb": {"name": "АТБ", "delivery": False, "note": "ціни магазину в Жашкові, вул. Миру, 7"},
     "fayno": {"name": "Фаїно Маркет", "delivery": False, "note": "лише акційні товари"},
+    "varus": {"name": "Varus", "delivery": True, "note": "товари з доставкою Новою поштою"},
     "rozetka": {"name": "Rozetka", "delivery": True, "note": "популярні товари з пошуку Rozetka"},
     "maudau": {"name": "MAUDAU", "delivery": True, "note": "маркетплейс, доставка Новою поштою"},
 }
@@ -281,6 +283,54 @@ def collect_maudau():
     return items
 
 
+# ---------- Varus ----------
+VARUS_FIELDS = "name,sku,url_path,forNewPost,sqpp_data_region_default,brand_data.name,packingtype,fv_image_timestamp,markdown_id"
+
+
+def varus_cat(cid, cat):
+    out, today = [], time.strftime("%Y-%m-%d")
+    flt = [{"attribute": "category_ids", "value": {"eq": cid}, "scope": "default"},
+           {"attribute": "sqpp_data_region_default.in_stock", "value": {"eq": True}, "scope": "default"},
+           {"attribute": "forNewPost", "value": {"eq": 1}, "scope": "default"}]
+    req = json.dumps({"_availableFilters": [], "_appliedFilters": flt, "_appliedSort": [], "_searchText": ""})
+    for frm in range(0, 5000, 500):
+        q = urllib.parse.urlencode({"_source_include": VARUS_FIELDS, "from": frm, "size": 500, "request_format": "search-query",
+                                    "response_format": "compact", "sort": "", "request": req})
+        hits = (get(f"{VARUS_API}?{q}", as_json=True) or {}).get("hits") or []
+        for h in hits:
+            r = h.get("sqpp_data_region_default") or {}
+            name = (h.get("name") or "").strip()
+            if not r.get("in_stock") or not r.get("price") or h.get("packingtype") or h.get("markdown_id") or "уцінка" in name.lower():
+                continue
+            price, old = r["price"], None
+            sp, till = r.get("special_price"), r.get("special_price_to_date") or "9999"
+            if sp and sp < price and till >= today and (r.get("special_price_from_date") or "") <= today:
+                price, old = sp, r["price"]
+            img = f"https://varus.ua/img/carousel/670/670/{h['sku']}/0?t={h.get('fv_image_timestamp') or 0}"
+            it = make_item("varus", cat, name, price, old, f"https://varus.ua/{h['url_path']}", img)
+            if it:
+                if (h.get("brand_data") or {}).get("name") not in (None, "", "Без бренду"):
+                    it["brand"] = h["brand_data"]["name"]
+                out.append(it)
+        if len(hits) < 500:
+            break
+    return out
+
+
+def collect_varus():
+    from concurrent.futures import ThreadPoolExecutor
+    by_name = {c[1]: c for c in CATEGORIES}
+    items, seen = [], set()
+    with ThreadPoolExecutor(4) as ex:
+        results = ex.map(lambda kv: varus_cat(kv[0], by_name[kv[1]]), VARUS.items())
+        for (cid, cat_name), got in zip(VARUS.items(), results):
+            new = [i for i in got if i["url"] not in seen]
+            seen.update(i["url"] for i in new)
+            items.extend(new)
+            print(f"  Varus / {cid} → {cat_name}: {len(new)}")
+    return items
+
+
 # ---------- Rozetka ----------
 def rozetka_ids(query, limit):
     ids = []
@@ -329,7 +379,7 @@ def collect_rozetka():
 def main():
     started = time.time()
     all_items, status = [], {}
-    for key, fn in (("silpo", collect_silpo), ("maudau", collect_maudau), ("rozetka", collect_rozetka), ("atb", collect_atb), ("fayno", collect_fayno)):
+    for key, fn in (("silpo", collect_silpo), ("maudau", collect_maudau), ("varus", collect_varus), ("rozetka", collect_rozetka), ("atb", collect_atb), ("fayno", collect_fayno)):
         print(f"== {STORES[key]['name']}")
         try:
             got = fn()
