@@ -64,7 +64,7 @@ MANIFEST = {
     ],
 }
 
-SW = """// Спершу мережа, без мережі — остання збережена копія.
+SW = """// Спершу мережа (з перевіркою на сервері, без 10-хвилинного кешу браузера), без мережі — остання збережена копія.
 const CACHE = "deshevshe-__VER__";
 self.addEventListener("install", (e) => {
   self.skipWaiting();
@@ -77,7 +77,7 @@ self.addEventListener("fetch", (e) => {
   const req = e.request;
   if (req.method !== "GET" || new URL(req.url).origin !== location.origin) return;
   e.respondWith(
-    fetch(req).then((res) => {
+    fetch(req, /\/img\//.test(req.url) ? {} : { cache: "no-cache" }).then((res) => {
       if (res.ok) { const copy = res.clone(); caches.open(CACHE).then((c) => c.put(req.url.split("?")[0], copy)); }
       return res;
     }).catch(() => caches.match(req, { ignoreSearch: true }).then((r) => r || caches.match("index.html")))
