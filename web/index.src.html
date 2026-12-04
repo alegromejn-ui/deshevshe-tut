@@ -494,21 +494,21 @@ function facetBlock(cat, items) {
   const dims = FACETS[cat]; if (!dims) return { html: "", list: items };
   if (state.fcat !== cat) { state.fcat = cat; state.fsel = {}; }
   const sel = state.fsel;
-  const pass = (it, skip) => dims.every((d, i) => i === skip || !sel[i] || facetVal(it, d) === sel[i]);
+  const pass = (it, skip) => dims.every((d, i) => i === skip || !sel[i] || !sel[i].size || sel[i].has(facetVal(it, d)));
   const rows = dims.map((d, i) => {
     const cnt = new Map();
     for (const it of items) if (pass(it, i)) { const v = facetVal(it, d); if (v) cnt.set(v, (cnt.get(v) || 0) + 1); }
     let opts = [...cnt.entries()];
     if (d.o) opts.sort((a, b) => d.o.findIndex((x) => x[0] === a[0]) - d.o.findIndex((x) => x[0] === b[0]));
     else {
-      opts = opts.filter(([v, n]) => n >= 2 || v === sel[i]).sort((a, b) => b[1] - a[1]).slice(0, 10);
+      opts = opts.filter(([v, n]) => n >= 2 || sel[i]?.has(v)).sort((a, b) => b[1] - a[1]).slice(0, 10);
       const num = (v) => parseFloat(v.replace(",", ".")) * (/ (л|кг)$/.test(v) ? 1000 : 1);
       opts.sort((a, b) => num(a[0]) - num(b[0]));
     }
-    if (sel[i] && !cnt.has(sel[i])) opts.unshift([sel[i], 0]);
-    if (opts.length < 2 && !sel[i]) return "";
+    for (const v of sel[i] || []) if (!cnt.has(v)) opts.unshift([v, 0]);
+    if (opts.length < 2 && !sel[i]?.size) return "";
     return `<div class="facet"><span>${esc(d.n)}</span><div class="chips">${opts.map(([v, n]) =>
-      `<button class="chip text" type="button" data-facet="${i}" data-val="${esc(v)}" aria-pressed="${sel[i] === v}">${esc(v)} <small>${n}</small></button>`).join("")}</div></div>`;
+      `<button class="chip text" type="button" data-facet="${i}" data-val="${esc(v)}" aria-pressed="${!!sel[i]?.has(v)}">${esc(v)} <small>${n}</small></button>`).join("")}</div></div>`;
   }).join("");
   return { html: rows ? `<div class="facets">${rows}</div>` : "", list: items.filter((it) => pass(it, -1)) };
 }
@@ -893,7 +893,7 @@ document.addEventListener("click", (e) => {
   if (d.close != null) { closeSheet(); return; }
   if (d.open != null) { openSheet(+d.open); return; }
   if (d.np != null) { state.deliveryOnly = !state.deliveryOnly; state.shown = PAGE; savePrefs(); render(); return; }
-  if (d.facet != null) { const i = +d.facet; state.fsel[i] = state.fsel[i] === d.val ? undefined : d.val; state.shown = PAGE; render(); return; }
+  if (d.facet != null) { const i = +d.facet; const f = state.fsel[i] || (state.fsel[i] = new Set()); f.has(d.val) ? f.delete(d.val) : f.add(d.val); state.shown = PAGE; render(); return; }
   if (d.store) { state.off.has(d.store) ? state.off.delete(d.store) : state.off.add(d.store); state.shown = PAGE; savePrefs(); render(); return; }
   if (d.cat) { state.fcat = null; state.fromHome = state.route === "home" && !state.q; state.route = "catalog"; state.cat = d.cat; state.shown = PAGE; if (location.hash !== "#catalog") history.replaceState(null, "", "#catalog"); render(); window.scrollTo({ top: 0 }); return; }
   if (d.group != null) { state.group = d.group; state.cat = null; render(); window.scrollTo({ top: 0 }); return; }
