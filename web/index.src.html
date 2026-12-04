@@ -83,6 +83,10 @@ main { padding-block: 6px calc(var(--tabbar) + env(safe-area-inset-bottom, 0px) 
 .chip { flex: none; display: inline-flex; align-items: center; gap: 6px; border: 1px solid var(--line); background: var(--surface); border-radius: 999px; padding: 5px 12px 5px 6px; font-size: .84rem; font-weight: 700; white-space: nowrap; transition: background .15s, color .15s; }
 .chip.text { padding-left: 12px; }
 .chip[aria-pressed="true"] { background: var(--fg); color: var(--bg); border-color: var(--fg); }
+.facets { display: grid; gap: 8px; margin: 10px 0 4px; }
+.facet { display: grid; gap: 4px; }
+.facet > span { font-size: .72rem; font-weight: 800; letter-spacing: .04em; text-transform: uppercase; color: var(--muted); }
+.facet .chip small { font-weight: 600; opacity: .55; margin-left: 2px; }
 .chip:disabled { opacity: .45; cursor: not-allowed; }
 .logo { width: 20px; height: 20px; border-radius: 6px; flex: none; display: block; box-shadow: 0 0 0 1px var(--line); }
 .logo.lg { width: 26px; height: 26px; border-radius: 8px; }
@@ -414,6 +418,101 @@ function search(q) {
   return { list, fixed };
 }
 
+/* ---------- facets: підкатегорії та фільтри всередині категорії ---------- */
+const SIZE = { n: "Об'єм / вага", size: 1 }, FAT = { n: "Жирність", pct: 1 };
+const SWEET = { n: "Солодкість", o: [["Брют", "брют|brut"], ["Напівсухе", "напівсух"], ["Напівсолодке", "напівсолод"], ["Сухе", "сух|dry"], ["Солодке", "солодк|десерт|кріплен"]] };
+const FACETS = {
+  "Горілка та міцний алкоголь": [{ n: "Тип", o: [["Горілка", "горілк|водк|vodka"], ["Віскі", "віскі|виски|whisk|бурбон|bourbon|скотч"], ["Коньяк", "коньяк|cognac"],
+    ["Бренді", "бренді|бренди|brandy|арманьяк|кальвадос|граппа|чача|ракія|сливовиц|зірок|зірки|\\d ?\\*"], ["Ром", "@ром|@rum|чаранд"], ["Джин", "@джин|@gin"], ["Текіла", "текіл|tequila|мескал"],
+    ["Лікер", "лікер|ликер|liqueur"], ["Настоянка", "настоянк|настойк|біттер|бітер|аперитив|nalewka"], ["Абсент", "абсент"], ["Самогон", "самогон"], ["Соджу", "соджу|soju"]] }, SIZE],
+  "Вино": [{ n: "Колір", o: [["Рожеве", "рожев|@rose|@rosé|rosato|rosado"], ["Червоне", "червон|@red|rouge|rosso|tinto|малбек|malbec|каберне|cabernet|мерло|merlot|сапераві|saperavi|піно нуар|pinot noir|шираз|shiraz|syrah|темпранільо|tempranillo|кянті|chianti|primitivo|примітиво|montepulciano|монтепульчано|zinfandel|карменер|carmenere|nebbiolo|barolo|бароло|кагор"], ["Біле", "@біле|@білого|@біл |white|blanc|bianco|blanco|шардоне|chardonnay|совіньйон|sauvignon|рислінг|riesling|піно гріджо|pinot grigio|аліготе|мускат|muscat|moscato|ркацителі|траміне|gewurz|lugana|лугана|verdejo|albarino"]] }, SWEET, SIZE],
+  "Ігристе, шампанське": [{ n: "Тип", o: [["Шампанське", "шампанськ|champagne"], ["Просеко", "просек|prosecco"], ["Асті", "@асті|@asti"], ["Ламбруско", "ламбруск|lambrusco"], ["Кава (Cava)", "@cava|@кава"], ["Ігристе", "ігрист"]] }, SWEET, SIZE],
+  "Пиво": [{ n: "Тип", o: [["Нефільтроване", "нефільтр"], ["Пшеничне", "пшенич|weiss|weizen|witbier"], ["Темне", "темн|стаут|stout|портер|porter"], ["Ель / IPA", "@ipa|@ейл|@ель|@ale|@апа"], ["Світле", "світл|лагер|lager|пілзн|pils"]] },
+    { n: "Тара", o: [["Банка", "з/б|ж/б|банк"], ["Пляшка", "скло|пляшк|с/б|бут"], ["ПЕТ", "пет|пэт|pet"]] }, SIZE],
+  "Слабоалкогольні, сидр": [{ n: "Тип", o: [["Сидр", "сидр|cider"], ["Пері", "пері|perry"], ["Сельтер", "сельтер|seltzer"], ["Медовуха", "медовух"], ["Коктейль", "коктейл|напій"]] }, SIZE],
+  "Вермути": [SWEET, SIZE],
+  "Кава": [{ n: "Тип", o: [["Капсули", "капсул"], ["Дріп", "дріп|drip"], ["Зернова", "зерн"], ["Мелена", "мелен"], ["Розчинна", "розчинн|сублім|instant"], ["Напій 3в1", "3в1|3 в 1|кавовий напій|капучино"]] }, SIZE],
+  "Чай": [{ n: "Тип", o: [["Чорний", "чорн"], ["Зелений", "зелен"], ["Трав'яний", "трав|ромашк|мят|чебрец|фіточа|іван-ча"], ["Фруктовий", "фрукт|ягід|ягідн"], ["Каркаде", "каркаде|гібіскус"], ["Улун", "улун|oolong"]] },
+    { n: "Форма", o: [["Пакетований", "пакет|пірамід|\\d+ ?[хx×*] ?\\d"], ["Листовий", "листов|розсипн|крупнолист"]] }],
+  "Сири": [{ n: "Тип", o: [["Плавлений", "плавлен"], ["З пліснявою", "плісняв|камамбер|дор блю|@брі"], ["Моцарела", "моцарел|mozzarel|буррат|страчател"], ["Бринза, фета", "бринз|фета|сіртакі|сиртакі|сулугун|адиге|халумі|теле"],
+    ["Крем-сир", "крем-сир|сир-крем|крем сир|сметанков|маскарпоне|рікот|філадел|вершков"], ["Твердий, напівтвердий", "тверд|слайс|скибоч|скибк|фасован|порційн|чеддер|cheddar|tete de|комо|пармезан|гауда|голланд|чедер|маасдам|едам|емментал|грюєр|пекорин|грана|звенигор|король артур|російськ|костромськ"]] }, FAT, SIZE],
+  "Ковбаси": [{ n: "Тип", o: [["Сирокопчена", "сирокопч|сировял|вялен|с/в|с/к|панчет|кабанос|салямі|хамон|прошут|чорізо|фуэт|фует"], ["Напівкопчена, варено-копчена", "варено-копч|варенокопч|напівкопч|н/к|в/к|п/к"], ["Варена", "варен"], ["Копчена", "копчен"],
+    ["Делікатеси", "шинк|балик|буженин|карбонад|бекон|грудинк|ошийок|сало"]] }, SIZE],
+  "Сосиски, сардельки": [{ n: "Тип", o: [["Сосиски", "сосиск"], ["Сардельки", "сардельк"], ["Шпикачки", "шпикачк"], ["Ковбаски", "ковбаск"]] }, SIZE],
+  "Молоко, вершки": [{ n: "Тип", o: [["Згущене", "згущ"], ["Вершки", "вершк"], ["Рослинне", "вівсян|соєв|мигдал|кокос|рисов|рослинн"], ["Молоко", "молок"]] }, FAT, SIZE],
+  "Кисломолочні напої": [{ n: "Тип", o: [["Кефір", "кефір"], ["Ряжанка", "ряжанк"], ["Йогурт питний", "йогурт"], ["Айран", "айран|тан"], ["Біфідо", "біфі"], ["Простокваша", "простокваш|кисле молоко"]] }, FAT, SIZE],
+  "Йогурти, десерти": [{ n: "Тип", o: [["Йогурт", "йогурт"], ["Пудинг", "пудинг"], ["Десерт", "десерт|панакот|тірамісу"]] }, FAT],
+  "Сметана": [FAT, SIZE],
+  "Сир кисломолочний, сирки": [{ n: "Тип", o: [["Сирки", "сирок|сирки|сирковий"], ["Сиркова маса", "маса"], ["Кисломолочний сир", "кисломолочн|творог|домашн"]] }, FAT],
+  "Масло, маргарин": [{ n: "Тип", o: [["Маргарин, спред", "маргарин|спред|суміш"], ["Масло вершкове", "масло|вершков"]] }, FAT],
+  "Соки, нектари": [{ n: "Тип", o: [["Нектар", "нектар"], ["Смузі", "смузі"], ["Морс", "морс"], ["Сік", "сік|соки|соку"]] },
+    { n: "Смак", o: [["Мультифрукт", "мульти"], ["Апельсин", "апельсин"], ["Яблуко", "яблу"], ["Томат", "томат"], ["Вишня", "вишн"], ["Виноград", "виноград"], ["Персик", "персик"], ["Ананас", "ананас"], ["Гранат", "гранат"], ["Грейпфрут", "грейпфрут"]] }, SIZE],
+  "Солодка вода": [{ n: "Тип", o: [["Енергетик", "енергет|energy|burn|monster|red bull|non stop"], ["Холодний чай", "чай|ice tea|lipton|fuze"], ["Квас", "квас"], ["Тонік", "тонік|tonic"], ["Ізотонік", "ізотон|powerade|isostar"],
+    ["Кола", "кола|cola|pepsi|пепсі"], ["Лимонад", "лимонад|спрайт|sprite|fanta|фанта|мірінда|mirinda|7up|schweppes|напій"]] }, SIZE],
+  "Вода": [{ n: "Газ", o: [["Слабогазована", "слабогаз|слабо газ"], ["Негазована", "негаз|н/г|без газ"], ["Газована", "газ|с/г"]] }, { n: "Тип", o: [["Дитяча", "дитяч"], ["Мінеральна", "мінерал|лікуваль|столова"]] }, SIZE],
+  "Крупи": [{ n: "Крупа", o: [["Гречка", "гречк|гречан"], ["Рис", "@рис"], ["Вівсянка", "вівсян|геркулес"], ["Пшоно", "пшон"], ["Булгур", "булгур"], ["Кускус", "кускус"], ["Перлова", "перлов"], ["Ячна", "ячн|ячмін"],
+    ["Кукурудзяна", "кукуруд"], ["Манна", "манн"], ["Пшенична", "пшенич|артек"], ["Горох", "горох"], ["Квасоля", "квасол"], ["Сочевиця", "сочевиц"], ["Нут", "@нут"], ["Кіноа", "кіноа|кино"]] }, SIZE],
+  "Макаронні вироби": [{ n: "Форма", o: [["Спагеті", "спагет|spaghet|букатін|tagliolin|лінгвін|феттучин|тальятел|папарде"], ["Лазанья", "лазань"], ["Локшина", "локшин|удон|рамен|фунчоз|соба"], ["Вермішель", "вермішел|павутин"],
+    ["Пір'я", "пенне|@пера|@перо|penne"], ["Ріжки", "ріжк|ріжок"], ["Спіральки", "спірал|фузил|fusil|витки|спір"], ["Дрібні для супу", "зірочк|кільц|філіні|пелюст|lumach|alfabet|літер"], ["Мушлі", "мушл|черепаш|конкіл"], ["Бантики", "бантик|фарфал"]] }, SIZE],
+  "Олія та оцет": [{ n: "Тип", o: [["Оцет", "оцет|бальзам"], ["Оливкова", "олив"], ["Кукурудзяна", "кукуруд"], ["Лляна", "лляна|ллян"], ["Соняшникова", "соняшн"]] }, { n: "Очищення", o: [["Нерафінована", "нерафін"], ["Рафінована", "рафін"]] }, SIZE],
+  "Шоколад, цукерки": [{ n: "Тип", o: [["Батончик", "батончик|snickers|mars|twix|bounty|kitkat|кіткат"], ["Цукерки", "цукерк|праліне|асорті|трюфел|ірис|льодяник|драже"], ["Мармелад, зефір", "мармелад|зефір|пастил|желейн"], ["Халва", "халв"], ["Шоколад", "шоколад"]] },
+    { n: "Шоколад", o: [["Чорний", "чорн|гірк|dark"], ["Молочний", "молочн"], ["Білий", "@біл"]] }],
+  "Печиво, вафлі": [{ n: "Тип", o: [["Вафлі", "вафл"], ["Пряники", "пряник"], ["Крекер", "крекер|галет"], ["Рулет", "рулет"], ["Кекс, мафін", "кекс|мафін|маффін|бісквіт"], ["Печиво", "печив"]] }],
+  "Морозиво": [{ n: "Тип", o: [["Сорбет", "сорбет"], ["Мочі", "мочі|mochi"], ["Веганське", "веган"], ["Пломбір", "пломбір"], ["Вершкове", "вершков"]] }, { n: "Форма", o: [["Ріжок", "ріжок|ріжк"], ["Ескімо", "ескімо|паличц"], ["Стаканчик", "стакан"], ["Брикет", "брикет"], ["Сімейне", "відерц|контейнер|сімейн|ванночк|500 ?г|1 ?кг"]] }],
+  "Чипси, сухарики": [{ n: "Тип", o: [["Чипси", "чипс|pringles|lays"], ["Хлібці", "хлібц"], ["Снеки", "снек|норі|кільця|соленик|брускет|крекер"], ["Сухарики, грінки", "сухар|грінк"], ["Палички", "палички"], ["Попкорн", "попкорн"], ["Начос", "начос|тортиль"]] }],
+  "Горіхи, сухофрукти": [{ n: "Тип", o: [["Мікс", "мікс|суміш|асорті"], ["Мигдаль", "мигдал"], ["Кеш'ю", "кешю"], ["Волоський", "волоськ"], ["Фундук", "фундук|лісов"], ["Арахіс", "арахіс"], ["Фісташки", "фісташ"],
+    ["Курага", "курага|абрикос"], ["Родзинки", "родзинк|ізюм"], ["Чорнослив", "чорнослив"], ["Фініки", "фінік"]] }],
+  "Консервація": [{ n: "Тип", o: [["Рибні", "анчоус|тріск|тунець|тунц|шпрот|сардин|скумбрі|лосос|печінка тріски|кільк|бичк|рибн"], ["М'ясні", "тушонк|тушкован|тушен|паштет|мясн|свинин|ялович|індич|курк"], ["Фруктові", "персик|ананас|компот|фрукт|слив|вишн|груш|абрикос"],
+    ["Овочеві", "горош|кукуруд|квасол|оливк|маслин|огір|томат|ікра кабач|баклаж|печериц|гриб|перець|перц|салат|закуск|ікра|капер|спарж|токан|буряк|лечо|асорті"]] }],
+  "Риба": [{ n: "Риба", o: [["Ікра", "ікра"], ["Оселедець", "оселед"], ["Скумбрія", "скумбрі"], ["Лосось, форель", "лосос|форел|сьомг|кета|горбуш"], ["Хек, минтай", "хек|минтай|тріск"], ["Морепродукти", "кревет|мідії|кальмар|восьмин|морепрод"]] }],
+  "Вареники, пельмені": [{ n: "Тип", o: [["Вареники", "вареник"], ["Пельмені", "пельмен"], ["Хінкалі", "хінкал"], ["Млинці", "млинц|налисник"]] }, SIZE],
+  "Соуси, кетчупи, майонез": [{ n: "Тип", o: [["Кетчуп", "кетчуп"], ["Майонез", "майонез"], ["Гірчиця", "гірчиц"], ["Хрін", "хрін"], ["Аджика", "аджик"], ["Томатна паста", "томатна паста|паста томатн"], ["Соус", "соус"]] }, SIZE],
+  "Хліб, батон": [{ n: "Тип", o: [["Лаваш", "лаваш|тортиль|піта"], ["Багет", "багет"], ["Тостовий", "тост"], ["Батон", "батон"], ["Хліб", "хліб"]] }],
+  "Сіль, цукор": [{ n: "Тип", o: [["Цукор", "цукор|цукр"], ["Сіль", "сіль"]] }, SIZE],
+  "Борошно": [{ n: "Тип", o: [["Пшеничне", "пшенич"], ["Житнє", "житн"], ["Кукурудзяне", "кукуруд"], ["Рисове", "рисов"], ["Інше", "гречан|вівсян|мигдал|кокос|нут"]] }, SIZE],
+  "Пиво безалкогольне": [SIZE],
+  "Безалкогольні пиво й вино": [{ n: "Тип", o: [["Пиво", "пиво"], ["Вино", "вино|ігрист"]] }, SIZE],
+  "Яйця": [{ n: "Тип", o: [["Перепелині", "перепел"], ["Курячі", "кур|яйц"]] }],
+  "Свинина, яловичина": [{ n: "М'ясо", o: [["Свинина", "свин"], ["Яловичина", "ялович"], ["Телятина", "телят"], ["Баранина", "баран"]] }],
+  "М'ясо птиці": [{ n: "Птиця", o: [["Індичка", "індич|індик"], ["Качка", "качк|качин"], ["Курка", "кур"]] }],
+};
+const WB = "(?:^|[^a-zа-яіїєґ0-9])";
+const fx = (src) => new RegExp(fold(src).replace(/@/g, WB));
+for (const dims of Object.values(FACETS)) for (const d of dims) if (d.o && !d.re) d.re = d.o.map(([l, r]) => [l, fx(r)]);
+function facetVal(it, d) {
+  if (d.size) {
+    if (it.perKg || !it._amt) return null;
+    let v = Math.round(it._amt * 1000);
+    if (v >= 1000) v = Math.round(v / 10) * 10;
+    return it.unit === "л" ? (v >= 1000 ? `${(v / 1000).toLocaleString("uk-UA")} л` : `${v} мл`) : (v >= 1000 ? `${(v / 1000).toLocaleString("uk-UA")} кг` : `${v} г`);
+  }
+  if (d.pct) { const m = it._n.match(/(\d{1,2}(?:[.,]\d{1,2})?)\s?%/); return m ? m[1].replace(".", ",") + "%" : null; }
+  for (const [l, re] of d.re) if (re.test(it._s)) return l;
+  return null;
+}
+function facetBlock(cat, items) {
+  const dims = FACETS[cat]; if (!dims) return { html: "", list: items };
+  if (state.fcat !== cat) { state.fcat = cat; state.fsel = {}; }
+  const sel = state.fsel;
+  const pass = (it, skip) => dims.every((d, i) => i === skip || !sel[i] || facetVal(it, d) === sel[i]);
+  const rows = dims.map((d, i) => {
+    const cnt = new Map();
+    for (const it of items) if (pass(it, i)) { const v = facetVal(it, d); if (v) cnt.set(v, (cnt.get(v) || 0) + 1); }
+    let opts = [...cnt.entries()];
+    if (d.o) opts.sort((a, b) => d.o.findIndex((x) => x[0] === a[0]) - d.o.findIndex((x) => x[0] === b[0]));
+    else {
+      opts = opts.filter(([v, n]) => n >= 2 || v === sel[i]).sort((a, b) => b[1] - a[1]).slice(0, 10);
+      const num = (v) => parseFloat(v.replace(",", ".")) * (/ (л|кг)$/.test(v) ? 1000 : 1);
+      opts.sort((a, b) => num(a[0]) - num(b[0]));
+    }
+    if (sel[i] && !cnt.has(sel[i])) opts.unshift([sel[i], 0]);
+    if (opts.length < 2 && !sel[i]) return "";
+    return `<div class="facet"><span>${esc(d.n)}</span><div class="chips">${opts.map(([v, n]) =>
+      `<button class="chip text" type="button" data-facet="${i}" data-val="${esc(v)}" aria-pressed="${sel[i] === v}">${esc(v)} <small>${n}</small></button>`).join("")}</div></div>`;
+  }).join("");
+  return { html: rows ? `<div class="facets">${rows}</div>` : "", list: items.filter((it) => pass(it, -1)) };
+}
+
 /* ---------- similarity ---------- */
 const TOK = /\d+(?:[.,]\d+)?%|[a-zа-яіїєґ]{3,}/g;
 function prepare() {
@@ -487,7 +586,6 @@ function card(it, best = false) {
       <svg width="18" height="18" viewBox="0 0 24 24" fill="${fav.has(it.key) ? "currentColor" : "none"}" stroke="currentColor" stroke-width="2"><path d="M12 20s-7-4.4-7-10a4 4 0 0 1 7-2.6A4 4 0 0 1 19 10c0 5.6-7 10-7 10z"/></svg></button>
     <div class="body">
       <div class="prices"><b>${money(it.price)} <small>грн${it.perKg ? "/кг" : ""}</small></b>${it.old ? `<s>${money(it.old)}</s>` : ""}${trend(it)}</div>
-      ${it.unitPrice != null && !it.perKg && it.unit !== "л" ? `<div class="per">${money(it.unitPrice)} грн/${it.unit}</div>` : ""}
       <div class="name">${esc(it.name)}</div>
       <div class="foot"><span class="store">${logo(it.store)}<span>${esc(sName(it.store))}</span></span>${addCtl(it)}</div>
     </div>
@@ -582,8 +680,9 @@ function hotRails(deals) {
   }).join("");
 }
 
-function listView(title, list, back = true) {
-  const items = vis(list).sort(cmp);
+function listView(title, list, back = true, cat = null) {
+  const fb = facetBlock(cat, vis(list));
+  const items = fb.list.sort(cmp);
   const best = {};
   for (const it of items) if (!best[it.store] || it.price < best[it.store].price) best[it.store] = it;
   const bests = Object.values(best).sort((a, b) => a.price - b.price);
@@ -591,11 +690,11 @@ function listView(title, list, back = true) {
   return `<div class="view">
     <div class="crumbs">${back ? `<button class="round" type="button" data-back aria-label="Назад">←</button>` : ""}<h2>${esc(title)}</h2></div>
     ${filters()}
+    ${fb.html}
     ${bests.length > 1 ? `<div class="best">${bests.map((it, i) => `<button type="button" class="${i === 0 ? "win" : ""}" data-open="${it.i}"><span>${logo(it.store, "lg")}${esc(sName(it.store))}${i === 0 ? " · найдешевше" : ""}</span><strong>від ${money(it.price)} ₴${it.perKg ? "/кг" : ""}</strong><em>${esc(it.name)}</em></button>`).join("")}</div>` : ""}
     <div class="tools"><span>${items.length} товарів</span>
       <label>Сортувати <select id="sort">
-        <option value="price" ${state.sort === "price" ? "selected" : ""}>за ціною упаковки</option>
-        <option value="unit" ${state.sort === "unit" ? "selected" : ""}>за ціною за кг</option>
+        <option value="price" ${state.sort === "price" ? "selected" : ""}>за ціною</option>
         <option value="deal" ${state.sort === "deal" ? "selected" : ""}>за знижкою</option>
       </select></label></div>
     ${shown.length ? `<div class="grid">${shown.map((it, i) => card(it, i === 0 && state.sort !== "deal")).join("")}</div>` : `<div class="empty"><span class="ico">🔍</span><b>Нічого не знайшлося</b><span>Спробуйте інше слово або увімкніть інші магазини.</span></div>`}
@@ -713,7 +812,7 @@ function sheetHTML(it) {
         <div class="store" style="margin-bottom:6px">${logo(it.store, "lg")}<span>${esc(sName(it.store))}</span><span class="tag ${DATA.stores[it.store].delivery ? "np" : "shop"}">${DATA.stores[it.store].delivery ? "доставка НП" : "у магазині"}</span></div>
         <h2>${esc(it.name)}</h2>
         <div class="big${it.old ? " sale" : ""}">${money(it.price)} ₴${it.perKg ? "<small style=\"font-size:.9rem\">/кг</small>" : ""}</div>
-        <div class="per">${it.old ? `<s>${money(it.old)} ₴</s> · −${disc(it)}% · ` : ""}${it.unitPrice != null && !it.perKg && it.unit !== "л" ? `${money(it.unitPrice)} ₴/${it.unit}` : ""}${it.until ? ` · акція ${esc(it.until)}` : ""}${it.appOnly ? " · ціна в застосунку" : ""}</div>
+        <div class="per">${it.old ? `<s>${money(it.old)} ₴</s> · −${disc(it)}% · ` : ""}${it.until ? ` · акція ${esc(it.until)}` : ""}${it.appOnly ? " · ціна в застосунку" : ""}</div>
       </div></div>
       <div class="actions">
         <a class="cta" href="${esc(it.url)}" target="_blank" rel="noopener">${DATA.stores[it.store].delivery ? "Замовити на сайті ↗" : "Дивитися на сайті ↗"}</a>
@@ -738,7 +837,7 @@ function render() {
     const dk = state.cat && state.cat.startsWith("__deals:") ? state.cat.slice(8) : null;
     html = state.cat === "__deals" ? listView("Усі акції", ITEMS.filter((it) => it.old))
       : dk ? listView(`Акції · ${DATA.stores[dk] ? DATA.stores[dk].name : dk}`, ITEMS.filter((it) => it.old && it.store === dk))
-      : state.cat ? listView(state.cat, BYCAT.get(state.cat) || []) : catalogHome();
+      : state.cat ? listView(state.cat, BYCAT.get(state.cat) || [], true, state.cat) : catalogHome();
   } else if (state.route === "basket") html = basketView();
   else if (state.route === "favorites") html = favView();
   else if (state.route === "catalogs") html = catalogsView();
@@ -773,7 +872,7 @@ function go(route) {
 
 /* ---------- events ---------- */
 document.addEventListener("click", (e) => {
-  const el = e.target.closest("[data-inc],[data-dec],[data-fav],[data-open],[data-np],[data-store],[data-cat],[data-back],[data-more],[data-close],[data-swap],[data-optimize],[data-clear],[data-scroll],[data-group],.tab");
+  const el = e.target.closest("[data-facet],[data-inc],[data-dec],[data-fav],[data-open],[data-np],[data-store],[data-cat],[data-back],[data-more],[data-close],[data-swap],[data-optimize],[data-clear],[data-scroll],[data-group],.tab");
   if (!el) return;
   const d = el.dataset;
   if (el.classList.contains("tab")) {
@@ -794,8 +893,9 @@ document.addEventListener("click", (e) => {
   if (d.close != null) { closeSheet(); return; }
   if (d.open != null) { openSheet(+d.open); return; }
   if (d.np != null) { state.deliveryOnly = !state.deliveryOnly; state.shown = PAGE; savePrefs(); render(); return; }
+  if (d.facet != null) { const i = +d.facet; state.fsel[i] = state.fsel[i] === d.val ? undefined : d.val; state.shown = PAGE; render(); return; }
   if (d.store) { state.off.has(d.store) ? state.off.delete(d.store) : state.off.add(d.store); state.shown = PAGE; savePrefs(); render(); return; }
-  if (d.cat) { state.fromHome = state.route === "home" && !state.q; state.route = "catalog"; state.cat = d.cat; state.shown = PAGE; if (location.hash !== "#catalog") history.replaceState(null, "", "#catalog"); render(); window.scrollTo({ top: 0 }); return; }
+  if (d.cat) { state.fcat = null; state.fromHome = state.route === "home" && !state.q; state.route = "catalog"; state.cat = d.cat; state.shown = PAGE; if (location.hash !== "#catalog") history.replaceState(null, "", "#catalog"); render(); window.scrollTo({ top: 0 }); return; }
   if (d.group != null) { state.group = d.group; state.cat = null; render(); window.scrollTo({ top: 0 }); return; }
   if (d.back != null && state.cat && state.fromHome) { state.fromHome = false; history.replaceState(null, "", "#home"); go("home"); return; }
   if (d.back != null) { if (state.cat) state.cat = null; else state.group = ""; state.shown = PAGE; render(); window.scrollTo({ top: 0 }); return; }
@@ -821,7 +921,7 @@ window.addEventListener("hashchange", () => { closeSheet(); go(location.hash.sli
 /* ---------- load ---------- */
 (async function load() {
   const p = store.get("prefs4", null) || { ...store.get("prefs3", {}), deliveryOnly: false };
-  state.deliveryOnly = false; state.off = new Set(p.off || []); state.sort = p.sort || "price";
+  state.deliveryOnly = false; state.off = new Set(p.off || []); state.sort = p.sort === "deal" ? "deal" : "price";
   basket = store.get("basket", {}); fav = new Set(store.get("fav", []));
   state.route = ROUTES.includes(location.hash.slice(1)) ? location.hash.slice(1) : "home";
   let text = null;
