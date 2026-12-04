@@ -187,6 +187,12 @@ h3.group { font-size: .72rem; letter-spacing: .08em; text-transform: uppercase; 
 .tools { display: flex; gap: 8px; align-items: center; justify-content: space-between; flex-wrap: wrap; margin: 12px 0 10px; color: var(--muted); font-size: .85rem; }
 .tools select { border: 1px solid var(--line); background: var(--surface); border-radius: 10px; padding: 6px 8px; font-size: .85rem; }
 .more { width: 100%; margin-top: 12px; border: 1px solid var(--line); background: var(--surface); border-radius: 14px; padding: 12px; font-weight: 800; }
+.cats-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(150px, 1fr)); gap: 12px; }
+.mag { display: grid; gap: 8px; color: inherit; text-decoration: none; }
+.mag .cv { aspect-ratio: 5 / 7; border-radius: 14px; overflow: hidden; background: var(--surface); border: 1px solid var(--line); box-shadow: var(--shadow); }
+.mag .cv img { width: 100%; height: 100%; object-fit: cover; display: block; }
+.mag b { font-size: .9rem; line-height: 1.25; }
+.mag small { color: var(--muted); font-size: .76rem; }
 .empty { text-align: center; color: var(--muted); padding: 36px 12px; display: grid; gap: 8px; justify-items: center; }
 .empty b { color: var(--fg); font-size: 1.05rem; }
 .empty .ico { font-size: 2.4rem; }
@@ -219,7 +225,7 @@ h3.group { font-size: .72rem; letter-spacing: .08em; text-transform: uppercase; 
 
 /* tab bar */
 .tabbar { position: fixed; left: 0; right: 0; bottom: 0; z-index: 25; background: var(--glass); backdrop-filter: saturate(1.4) blur(14px); -webkit-backdrop-filter: saturate(1.4) blur(14px); border-top: 1px solid var(--line); padding-bottom: env(safe-area-inset-bottom, 0px); }
-.tabbar .inner { display: grid; grid-template-columns: repeat(4, 1fr); height: var(--tabbar); }
+.tabbar .inner { display: grid; grid-template-columns: repeat(5, 1fr); height: var(--tabbar); }
 .tab { display: grid; justify-items: center; align-content: center; gap: 2px; color: var(--muted); font-size: .7rem; font-weight: 700; position: relative; }
 .tab svg { width: 24px; height: 24px; }
 .tab[aria-current="page"] { color: var(--accent); }
@@ -286,6 +292,7 @@ h3.group { font-size: .72rem; letter-spacing: .08em; text-transform: uppercase; 
   <div class="inner">
     <a class="tab" href="#home" data-tab="home"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round"><path d="M3 11 12 4l9 7"/><path d="M5 10v9a1 1 0 0 0 1 1h4v-6h4v6h4a1 1 0 0 0 1-1v-9"/></svg>Головна</a>
     <a class="tab" href="#catalog" data-tab="catalog"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="3" y="3" width="7" height="7" rx="2"/><rect x="14" y="3" width="7" height="7" rx="2"/><rect x="3" y="14" width="7" height="7" rx="2"/><rect x="14" y="14" width="7" height="7" rx="2"/></svg>Каталог</a>
+    <a class="tab" href="#catalogs" data-tab="catalogs"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round"><path d="M4 5.5C6.5 4 9.5 4 12 6c2.5-2 5.5-2 8-.5V19c-2.5-1.5-5.5-1.5-8 .5-2.5-2-5.5-2-8-.5z"/><path d="M12 6v13.5"/></svg>Каталоги</a>
     <a class="tab" href="#basket" data-tab="basket"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round"><path d="M3 4h2l2.4 11.2a1 1 0 0 0 1 .8h8.9a1 1 0 0 0 1-.8L20 8H6.2"/><circle cx="9" cy="20" r="1.4"/><circle cx="17" cy="20" r="1.4"/></svg>Кошик<span class="cnt" id="bcount" hidden>0</span></a>
     <a class="tab" href="#favorites" data-tab="favorites"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round"><path d="M12 20s-7-4.4-7-10a4 4 0 0 1 7-2.6A4 4 0 0 1 19 10c0 5.6-7 10-7 10z"/></svg>Обране</a>
   </div>
@@ -299,7 +306,7 @@ const LOGO = __LOGOS__;
 const STORE_COLOR = { silpo: "var(--silpo)", atb: "var(--atb)", fayno: "var(--fayno)", maudau: "var(--maudau)", rozetka: "#05bc52", varus: "#f37021" };
 const STAPLES = ["Молоко, вершки", "Яйця", "Хліб, батон", "Крупи", "Макаронні вироби", "Сіль, цукор", "Олія та оцет", "Масло, маргарин", "Сири", "Овочі", "Кава", "Чай"];
 const PAGE = 40;
-const ROUTES = ["home", "catalog", "basket", "favorites"];
+const ROUTES = ["home", "catalog", "catalogs", "basket", "favorites"];
 
 let DATA = null, ITEMS = [], BYKEY = new Map(), BYCAT = new Map();
 const state = { route: "catalog", group: "", cat: null, q: "", deliveryOnly: false, off: new Set(), sort: "price", shown: PAGE, sheet: null, confirmClear: false };
@@ -566,6 +573,15 @@ function basketView() {
   </div>`;
 }
 
+function catalogsView() {
+  const list = DATA.catalogs || [];
+  if (!list.length) return `<div class="view"><div class="empty"><span class="ico">📰</span><b>Каталогів поки немає</b><span>Вони з'являться після наступного оновлення цін.</span></div></div>`;
+  const stores = [...new Set(list.map((c) => c.store))];
+  return `<div class="view">${stores.map((k) => `<section class="sec"><div class="sec-h"><h2 style="display:flex;align-items:center;gap:8px">${logo(k)}${esc(sName(k))}</h2></div>
+    <div class="cats-grid">${list.filter((c) => c.store === k).map((c) => `<a class="mag" href="${esc(c.url)}" target="_blank" rel="noopener">
+      <div class="cv"><img src="${esc(c.cover)}" alt="" loading="lazy" referrerpolicy="no-referrer"></div><b>${esc(c.title)}</b><small>${esc(c.dates)}</small></a>`).join("")}</div></section>`).join("")}
+    <p class="note" style="margin-top:18px">Каталоги відкриваються на сайтах магазинів.</p></div>`;
+}
 function favView() {
   const favs = ITEMS.filter((it) => fav.has(it.key));
   if (!favs.length) return `<div class="view"><div class="empty"><span class="ico">❤️</span><b>Тут будуть обрані товари</b><span>Натисніть сердечко на картці. Тут видно, як змінюється їхня ціна з кожним оновленням.</span></div></div>`;
@@ -636,6 +652,7 @@ function render() {
       : state.cat ? listView(state.cat, BYCAT.get(state.cat) || []) : catalogHome();
   } else if (state.route === "basket") html = basketView();
   else if (state.route === "favorites") html = favView();
+  else if (state.route === "catalogs") html = catalogsView();
   else html = homeView();
   $("view").innerHTML = html;
   for (const t of document.querySelectorAll(".tab")) t.setAttribute("aria-current", t.dataset.tab === state.route && !state.q ? "page" : "false");

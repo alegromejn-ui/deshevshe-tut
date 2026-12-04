@@ -376,6 +376,42 @@ def collect_rozetka():
     return items
 
 
+# ---------- Каталоги (газети акцій) ----------
+def catalogs_atb():
+    s = get("https://www.atbmarket.com/adpapers") or ""
+    out = []
+    items = re.findall(r'paper-list__item">.*?<img src="([^"]+)".*?paper-list__title">(.*?)</h4>.*?paper-list__date">(.*?)</div>', s, re.S)
+    frames = re.findall(r'paper-block__iframe-wrapper desc">\s*<iframe[^>]*src="([^"]+)"', s)
+    for (img, title, dates), url in zip(items, frames):
+        out.append({"store": "atb", "title": html.unescape(title).strip(), "dates": dates.strip(),
+                    "cover": img, "url": html.unescape(url)})
+    return out
+
+
+def catalogs_varus():
+    s = get("https://varus.ua/gazeta-varus-0") or ""
+    s = re.sub(r"\\u([0-9A-Fa-f]{4})", lambda m: chr(int(m.group(1), 16)), s).replace('\\"', '"').replace("\\r", " ").replace("\\n", " ")
+    out = []
+    for url, img, dates, title in re.findall(
+            r'<a href="(https://gazeta\.varus\.ua/[^"]+)".*?<img src="([^"]+)".*?item-date">\s*<span>(.*?)</span>.*?item-name">\s*<span>(.*?)</span>', s, re.S):
+        if not any(c["url"] == url for c in out):
+            out.append({"store": "varus", "title": html.unescape(title).strip(), "dates": html.unescape(dates).strip(),
+                        "cover": img, "url": url})
+    return out
+
+
+def collect_catalogs():
+    out = []
+    for fn in (catalogs_atb, catalogs_varus):
+        try:
+            got = fn()
+            print(f"  {fn.__name__}: {len(got)}")
+            out += got
+        except Exception as e:  # noqa: BLE001
+            print(f"  ! {fn.__name__}: {e}", file=sys.stderr)
+    return out
+
+
 def main():
     started = time.time()
     all_items, status = [], {}
@@ -409,6 +445,7 @@ def main():
         "stores": {k: {**v, **status.get(k, {})} for k, v in STORES.items()},
         "groups": groups,
         "items": items,
+        "catalogs": collect_catalogs(),
     }, ensure_ascii=False, separators=(",", ":")), encoding="utf-8")
     print(f"Готово: {len(items)} товарів за {time.time() - started:.0f} с → {OUT}")
 
