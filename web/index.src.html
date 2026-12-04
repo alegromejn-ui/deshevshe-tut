@@ -943,7 +943,7 @@ window.addEventListener("hashchange", () => { closeSheet(); go(location.hash.sli
     ITEMS.forEach((it, i) => { it.i = i; it.key = it.store + "|" + it.url; BYKEY.set(it.key, it); });
     prepare();
     const d = new Date(DATA.updated);
-    $("updated").textContent = (offline ? "Без мережі · " : "") + `Оновлено ${d.toLocaleDateString("uk-UA", { day: "numeric", month: "long" })}, ${d.toLocaleTimeString("uk-UA", { hour: "2-digit", minute: "2-digit" })}`;
+    $("updated").textContent = (offline ? "Без мережі · " : "") + `Ціни на ${d.toLocaleDateString("uk-UA", { day: "numeric", month: "long" })}, ${d.toLocaleTimeString("uk-UA", { hour: "2-digit", minute: "2-digit" })}`;
     render();
   } catch (err) {
     $("view").innerHTML = `<div class="empty"><span class="ico">⚠️</span><b>Не вдалося завантажити ціни</b><span>Перевірте інтернет і спробуйте ще раз.</span><button onclick="location.reload()" style="margin-top:14px;padding:12px 22px;border:0;border-radius:14px;background:#0e6b4e;color:#fff;font:inherit;font-weight:700">Спробувати ще</button></div>`;
