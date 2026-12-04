@@ -1,0 +1,43 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1024 1024" width="1024" height="1024">
+  <defs>
+    <radialGradient id="g1" cx="18%" cy="12%" r="95%">
+      <stop offset="0" stop-color="#2BE39A"/>
+      <stop offset=".45" stop-color="#0E8A5F"/>
+      <stop offset="1" stop-color="#062E24"/>
+    </radialGradient>
+    <radialGradient id="g2" cx="92%" cy="96%" r="60%">
+      <stop offset="0" stop-color="#D4FF3A" stop-opacity=".75"/>
+      <stop offset="1" stop-color="#D4FF3A" stop-opacity="0"/>
+    </radialGradient>
+    <linearGradient id="tag" x1="0" y1="0" x2="1" y2="1">
+      <stop offset="0" stop-color="#FFFFFF"/>
+      <stop offset="1" stop-color="#E4F7EC"/>
+    </linearGradient>
+    <linearGradient id="badge" x1="0" y1="0" x2="1" y2="1">
+      <stop offset="0" stop-color="#E8FF5A"/>
+      <stop offset="1" stop-color="#9EE81E"/>
+    </linearGradient>
+    <filter id="sh" x="-30%" y="-30%" width="160%" height="160%">
+      <feDropShadow dx="0" dy="28" stdDeviation="34" flood-color="#021a13" flood-opacity=".45"/>
+    </filter>
+  </defs>
+  <rect width="1024" height="1024" fill="url(#g1)"/>
+  <rect width="1024" height="1024" fill="url(#g2)"/>
+  <!-- subtle rings -->
+  <circle cx="512" cy="512" r="430" fill="none" stroke="#fff" stroke-opacity=".06" stroke-width="2"/>
+  <circle cx="512" cy="512" r="340" fill="none" stroke="#fff" stroke-opacity=".05" stroke-width="2"/>
+  <g id="content">
+  <!-- price tag -->
+  <g transform="rotate(-14 500 500)" filter="url(#sh)">
+    <path d="M300 330 Q300 280 350 280 H600 Q632 280 656 302 L780 426 Q812 458 780 490 L656 614 Q632 636 600 636 H350 Q300 636 300 586 Z"
+          transform="translate(-20 50)" fill="url(#tag)"/>
+    <circle cx="690" cy="508" r="30" fill="#0E8A5F"/>
+    <text x="440" y="618" text-anchor="middle" font-family="Inter, Arial, sans-serif" font-weight="900" font-size="300" fill="#08573E">₴</text>
+  </g>
+  <!-- down badge -->
+  <g filter="url(#sh)">
+    <circle cx="700" cy="712" r="132" fill="url(#badge)"/>
+    <path d="M700 640 V780 M644 726 L700 784 L756 726" fill="none" stroke="#063B2B" stroke-width="40" stroke-linecap="round" stroke-linejoin="round"/>
+  </g>
+  </g>
+</svg>
