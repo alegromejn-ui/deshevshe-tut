@@ -409,13 +409,12 @@ function card(it, best = false) {
   </article>`;
 }
 function filters() {
-  const out = [`<button class="chip text" type="button" data-np aria-pressed="${state.deliveryOnly}">🚚 Доставка НП</button>`];
+  const out = [];
   for (const [k, s] of Object.entries(DATA.stores)) {
     const ready = s.count > 0;
     out.push(`<button class="chip" type="button" data-store="${k}" aria-pressed="${ready && !state.off.has(k)}" ${ready ? "" : "disabled"}>${logo(k)}${esc(s.name)}${ready ? "" : " · скоро"}</button>`);
   }
-  const hidden = state.deliveryOnly ? Object.entries(DATA.stores).filter(([, s]) => !s.delivery && s.count > 0).map(([, s]) => s.name) : [];
-  return `<div class="chips" role="group" aria-label="Магазини">${out.join("")}</div>${hidden.length ? `<p class="note" style="margin:6px 0 0">Увімкнено «Доставка НП»: приховано ${esc(hidden.join(", "))}. <button type="button" data-np style="border:0;background:none;color:var(--accent);font:inherit;font-weight:700;padding:0;text-decoration:underline">Показати всі</button></p>` : ""}`;
+  return `<div class="chips" role="group" aria-label="Магазини">${out.join("")}</div>`;
 }
 function rail(id, title, items, link) {
   if (!items.length) return "";
@@ -688,7 +687,7 @@ window.addEventListener("hashchange", () => { closeSheet(); go(location.hash.sli
 /* ---------- load ---------- */
 (async function load() {
   const p = store.get("prefs4", null) || { ...store.get("prefs3", {}), deliveryOnly: false };
-  state.deliveryOnly = !!p.deliveryOnly; state.off = new Set(p.off || []); state.sort = p.sort || "price";
+  state.deliveryOnly = false; state.off = new Set(p.off || []); state.sort = p.sort || "price";
   basket = store.get("basket", {}); fav = new Set(store.get("fav", []));
   state.route = ROUTES.includes(location.hash.slice(1)) ? location.hash.slice(1) : "catalog";
   let text = null;
