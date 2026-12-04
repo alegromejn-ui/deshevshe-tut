@@ -63,6 +63,10 @@ button { cursor: pointer; border: 0; background: none; padding: 0; }
 .brand { display: flex; align-items: center; justify-content: space-between; gap: 12px; }
 .brand h1 { white-space: nowrap; font-family: var(--font-display); font-size: 1.2rem; font-weight: 700; margin: 0; letter-spacing: -0.02em; display: flex; align-items: center; gap: 8px; }
 .brand h1 i { width: 28px; height: 28px; border-radius: 9px; background: linear-gradient(135deg, var(--accent), var(--accent-2)); display: grid; place-items: center; color: var(--on-accent); font-style: normal; font-size: .95rem; }
+.upd { display: flex; align-items: center; gap: 8px; min-width: 0; }
+.upd .round { flex: none; color: var(--accent); }
+.upd .round.spin svg { animation: spin .8s linear infinite; }
+@keyframes spin { to { transform: rotate(360deg); } }
 .brand small { color: var(--muted); font-size: .72rem; text-align: right; line-height: 1.25; }
 .search { display: flex; align-items: center; gap: 8px; background: var(--surface); border: 1px solid var(--line); border-radius: 14px; padding: 0 12px; box-shadow: var(--shadow); }
 .search input { flex: 1; min-width: 0; border: 0; background: transparent; padding: 11px 0; outline: none; font-size: 1rem; }
@@ -264,7 +268,7 @@ h3.group { font-size: .72rem; letter-spacing: .08em; text-transform: uppercase; 
   <div class="inner">
     <div class="brand">
       <h1><i aria-hidden="true">₴</i>Дешевше тут</h1>
-      <small id="updated"></small>
+      <div class="upd"><small id="updated"></small><button id="refresh" class="round" type="button" aria-label="Оновити" title="Оновити"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M21 12a9 9 0 1 1-2.6-6.4"/><path d="M21 4v5h-5"/></svg></button></div>
     </div>
     <label class="search" for="q">
       <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><circle cx="11" cy="11" r="7"/><path d="m20 20-3.5-3.5"/></svg>
@@ -727,4 +731,9 @@ window.addEventListener("hashchange", () => { closeSheet(); go(location.hash.sli
     $("view").innerHTML = `<div class="empty"><span class="ico">⚠️</span><b>Не вдалося завантажити ціни</b><span>Перевірте інтернет і спробуйте ще раз.</span><button onclick="location.reload()" style="margin-top:14px;padding:12px 22px;border:0;border-radius:14px;background:#0e6b4e;color:#fff;font:inherit;font-weight:700">Спробувати ще</button></div>`;
   }
 })();
+$("refresh").addEventListener("click", async (e) => {
+  e.currentTarget.classList.add("spin");
+  try { const r = await navigator.serviceWorker?.getRegistration(); await r?.update(); } catch (_) {}
+  location.reload();
+});
 </script>
