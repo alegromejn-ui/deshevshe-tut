@@ -423,7 +423,9 @@ function filters() {
 }
 function rail(id, title, items, link) {
   if (!items.length) return "";
-  return `<section class="sec"><div class="sec-h"><h2>${title}</h2><div class="nav">${link || ""}<button type="button" data-scroll="${id}" data-dir="-1" aria-label="Назад">‹</button><button type="button" data-scroll="${id}" data-dir="1" aria-label="Далі">›</button></div></div>
+  if (link) return `<section class="sec"><div class="sec-h"><h2>${title}</h2>${link}</div>
+    <div class="rail" id="${id}" tabindex="0">${items.map((it) => card(it)).join("")}</div></section>`;
+  return `<section class="sec"><div class="sec-h"><h2>${title}</h2><div class="nav"><button type="button" data-scroll="${id}" data-dir="-1" aria-label="Назад">‹</button><button type="button" data-scroll="${id}" data-dir="1" aria-label="Далі">›</button></div></div>
     <div class="rail" id="${id}" tabindex="0">${items.map((it) => card(it)).join("")}</div></section>`;
 }
 
