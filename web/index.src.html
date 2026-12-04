@@ -464,8 +464,18 @@ function catalogHome() {
   return `<div class="view">
     <div class="sec" style="margin-top:12px">${filters()}</div>
     <button class="promo" type="button" data-cat="__deals"><div><b>Усі акції</b><span>${deals.length.toLocaleString("uk-UA")} товарів зі знижкою в ${new Set(deals.map((d) => d.store)).size} магазинах</span></div><span class="pct">−${maxD}%</span></button>
+    ${hotRails(deals)}
     <div class="tiles" style="margin-top:14px">${groups.map(gtile).join("")}</div>
   </div>`;
+}
+function hotRails(deals) {
+  const by = {};
+  for (const it of deals) { const d = disc(it); if (d >= 5 && d <= 80) (by[it.store] = by[it.store] || []).push(it); }
+  return Object.keys(DATA.stores).filter((k) => by[k]).map((k) => {
+    const top = by[k].sort((a, b) => (!!b.sp - !!a.sp) || (disc(b) - disc(a)) || (a.price - b.price)).slice(0, 12);
+    const link = `<button type="button" data-cat="__deals:${k}" style="border:0;background:none;color:var(--accent);font:inherit;font-weight:800;font-size:.84rem;padding:0 4px;white-space:nowrap">Усі ${by[k].length} →</button>`;
+    return rail(`hot-${k}`, `🔥 ${esc(DATA.stores[k].name)}`, top, link);
+  }).join("");
 }
 
 function listView(title, list, back = true) {
@@ -605,7 +615,9 @@ function render() {
     const words = norm(state.q).split(/\s+/).filter(Boolean);
     html = listView(`Пошук: «${state.q.trim()}»`, ITEMS.filter((it) => words.every((w) => it._n.includes(w))), false);
   } else if (state.route === "catalog") {
+    const dk = state.cat && state.cat.startsWith("__deals:") ? state.cat.slice(8) : null;
     html = state.cat === "__deals" ? listView("Усі акції", ITEMS.filter((it) => it.old))
+      : dk ? listView(`Акції · ${DATA.stores[dk] ? DATA.stores[dk].name : dk}`, ITEMS.filter((it) => it.old && it.store === dk))
       : state.cat ? listView(state.cat, BYCAT.get(state.cat) || []) : catalogHome();
   } else if (state.route === "basket") html = basketView();
   else if (state.route === "favorites") html = favView();
