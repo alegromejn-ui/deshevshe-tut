@@ -189,10 +189,17 @@ h3.group { font-size: .72rem; letter-spacing: .08em; text-transform: uppercase; 
 .more { width: 100%; margin-top: 12px; border: 1px solid var(--line); background: var(--surface); border-radius: 14px; padding: 12px; font-weight: 800; }
 .cats-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(150px, 1fr)); gap: 12px; }
 .mag { display: grid; gap: 8px; color: inherit; text-decoration: none; }
-.mag .cv { aspect-ratio: 5 / 7; border-radius: 14px; overflow: hidden; background: var(--surface); border: 1px solid var(--line); box-shadow: var(--shadow); }
+.mag .cv { position: relative; aspect-ratio: 5 / 7; border-radius: 14px; overflow: hidden; background: var(--surface); border: 1px solid var(--line); box-shadow: var(--shadow); }
 .mag .cv img { width: 100%; height: 100%; object-fit: cover; display: block; }
 .mag b { font-size: .9rem; line-height: 1.25; }
 .mag small { color: var(--muted); font-size: .76rem; }
+.mag .badge { position: absolute; top: 8px; left: 8px; padding: 3px 8px; border-radius: 999px; font-size: .7rem; font-weight: 800; color: #fff; background: var(--accent); box-shadow: 0 2px 8px rgba(0,0,0,.25); }
+.mag .badge.soon { background: #6b7280; }
+.mag .badge.last { background: #e11d48; }
+.stale { display: flex; gap: 10px; align-items: flex-start; margin: 12px 0 0; padding: 10px 12px; border-radius: 14px; background: color-mix(in srgb, #f59e0b 14%, var(--surface)); border: 1px solid color-mix(in srgb, #f59e0b 45%, transparent); font-size: .84rem; line-height: 1.35; }
+.stale b { display: block; }
+.hint { margin: 0 0 10px; color: var(--muted); font-size: .88rem; }
+.hint b { color: var(--text); }
 .empty { text-align: center; color: var(--muted); padding: 36px 12px; display: grid; gap: 8px; justify-items: center; }
 .empty b { color: var(--fg); font-size: 1.05rem; }
 .empty .ico { font-size: 2.4rem; }
@@ -342,12 +349,78 @@ function cmp(a, b) {
   return a.price - b.price;
 }
 
+/* ---------- search ---------- */
+const fold = (s) => norm(s).replace(/[їы]/g, "і").replace(/и/g, "і").replace(/[єэ]/g, "е").replace(/ґ/g, "г");
+const ENDS = ["ового", "овий", "овою", "ова", "ове", "ові", "ого", "ому", "іми", "ій", "ої", "ою", "ам", "ах", "ів", "а", "я", "і", "е", "о", "у", "ю", "ь"].map(fold);
+function stem(w) {
+  if (w.length < 5 || /\d/.test(w)) return w;
+  for (const e of ENDS) if (w.endsWith(e) && w.length - e.length >= 4) return w.slice(0, -e.length);
+  return w;
+}
+const SYN = new Map();
+[["курк", "куряч", "курят", "курин", "курочк", "куриц"], ["свинин", "свиняч", "свинач"], ["ялович", "говяд", "говяж"], ["телят", "теляч"],
+ ["картопл", "картоф", "картошк"], ["помідор", "томат"], ["цукор", "цукр", "сахар"], ["яйц", "яєч", "яиц", "яичн"], ["ковбас", "колбас"],
+ ["сосиск", "сардельк"], ["хліб", "хлеб", "батон"], ["молок", "молоч"], ["гречк", "гречан", "гречнев"], ["пшон", "пшен"], ["моркв", "морков"],
+ ["цибул", "луковиц"], ["огірк", "огірок", "огурц", "огурец"], ["часник", "чеснок"], ["яблук", "яблок", "яблоч"], ["вершк", "сливк"],
+ ["вершков", "сливоч"], ["печив", "печень"], ["цукерк", "конфет"], ["горілк", "водк"], ["кава", "каві", "кавов", "кофе"], ["мука", "борошн"],
+ ["пральн", "прання", "стирал"], ["підгуз", "подгуз"], ["мийн", "миюч", "моющ"], ["оселед", "сельд", "селедк"], ["соняшн", "подсолн"],
+ ["макарон", "спагет", "вермішел", "локшин"], ["мінеральн", "минерал"], ["газован", "газирован"], ["сік", "соки", "соку", "нектар"],
+ ["морозив", "морожен", "пломбір", "ескімо"], ["олія", "олії"], ["масло", "масла"], ["вода", "води"], ["сметан"], ["чай", "чаю"], ["згущ", "сгущ"], ["творог", "кисломолочн"]]
+  .forEach((g) => { const f = g.map(fold); for (const w of f) SYN.set(w, f); });
+let VOCAB = null;
+function vocab() {
+  if (VOCAB) return VOCAB;
+  const m = new Map();
+  for (const it of ITEMS) for (const w of it._n.match(/[a-zа-яіїєґ]{4,}/g) || []) {
+    const f = fold(w), e = m.get(f);
+    if (e) e[1]++; else m.set(f, [f, 1, w]);
+  }
+  return (VOCAB = [...m.values()]);
+}
+function dist(a, b, max) {   // Дамерау-Левенштейн (OSA) з раннім виходом
+  if (Math.abs(a.length - b.length) > max) return max + 1;
+  let p2 = null, p = Array.from({ length: b.length + 1 }, (_, j) => j);
+  for (let i = 1; i <= a.length; i++) {
+    const c = [i]; let lo = i;
+    for (let j = 1; j <= b.length; j++) {
+      let v = Math.min(p[j] + 1, c[j - 1] + 1, p[j - 1] + (a[i - 1] === b[j - 1] ? 0 : 1));
+      if (p2 && i > 1 && j > 1 && a[i - 1] === b[j - 2] && a[i - 2] === b[j - 1]) v = Math.min(v, p2[j - 2] + 1);
+      c.push(v); if (v < lo) lo = v;
+    }
+    if (lo > max) return max + 1;
+    p2 = p; p = c;
+  }
+  return p[b.length];
+}
+function alts(w) {
+  const st = stem(w);
+  const syn = SYN.get(w) || SYN.get(st) || [...SYN.keys()].filter((k) => k.length >= 4 && st.startsWith(k)).flatMap((k) => SYN.get(k));
+  return [...new Set([st, ...syn])];
+}
+function search(q) {
+  const words = fold(q).split(/[\s,]+/).filter((w) => w.length >= 2);
+  const fixed = [];
+  const sets = words.map((w) => {
+    let a = alts(w);
+    if (w.length >= 4 && !ITEMS.some((it) => a.some((x) => it._s.includes(x)))) {
+      const max = w.length >= 6 ? 2 : 1;
+      const near = vocab().map(([t, n, o]) => [t, n, Math.min(dist(w, t, max), dist(w, t.slice(0, w.length), max)), o]).filter((x) => x[2] <= max)
+        .sort((x, y) => x[2] - y[2] || y[1] - x[1]);
+      if (near.length) { a = [...new Set(near.slice(0, 12).flatMap(([t]) => alts(t)))]; fixed.push(near[0][3]); }
+    }
+    return a;
+  });
+  const list = ITEMS.filter((it) => sets.every((a) => a.some((x) => it._s.includes(x))));
+  return { list, fixed };
+}
+
 /* ---------- similarity ---------- */
 const TOK = /\d+(?:[.,]\d+)?%|[a-zа-яіїєґ]{3,}/g;
 function prepare() {
   const df = new Map();
   for (const it of ITEMS) {
     it._n = norm(it.name);
+    it._s = fold(it.name + " " + (it.brand || ""));
     it._amt = it.unitPrice ? it.price / it.unitPrice : null;
     const brand = new Set((norm(it.brand || "").match(TOK) || []).map((w) => w.slice(0, 5)));
     it._t = [...new Set((it._n.match(TOK) || [])
@@ -485,10 +558,19 @@ function homeView() {
   const deals = vis(ITEMS).filter((it) => it.old);
   const maxD = deals.reduce((m, it) => Math.max(m, disc(it)), 0);
   return `<div class="view">
+    ${staleNote()}
     <div class="sec" style="margin-top:12px">${filters()}</div>
     <button class="promo" type="button" data-cat="__deals"><div><b>Усі акції</b><span>${deals.length.toLocaleString("uk-UA")} товарів зі знижкою в ${new Set(deals.map((d) => d.store)).size} магазинах</span></div><span class="pct">−${maxD}%</span></button>
     ${hotRails(deals)}
   </div>`;
+}
+function staleNote() {
+  const bad = Object.values(DATA.stores).filter((s) => s.stale || s.ok === false);
+  if (!bad.length) return "";
+  const day = (iso) => new Date(iso).toLocaleDateString("uk-UA", { day: "numeric", month: "long" });
+  return `<div class="stale"><span>⚠️</span><div>${bad.map((s) => s.stale && s.asof
+    ? `<b>${esc(s.name)} сьогодні не оновився</b>Показую ціни від ${day(s.asof)} — вони можуть відрізнятися.`
+    : `<b>${esc(s.name)} сьогодні не оновився</b>Його товарів зараз немає в порівнянні.`).join("<br>")}</div></div>`;
 }
 function hotRails(deals) {
   const by = {};
@@ -573,13 +655,19 @@ function basketView() {
   </div>`;
 }
 
+const isoDay = (d) => new Date(d.getTime() - d.getTimezoneOffset() * 60000).toISOString().slice(0, 10);
+const ddmm = (iso) => iso.slice(8, 10) + "." + iso.slice(5, 7);
 function catalogsView() {
-  const list = DATA.catalogs || [];
+  const today = isoDay(new Date()), recent = isoDay(new Date(Date.now() - 3 * 864e5)), soon = isoDay(new Date(Date.now() + 864e5));
+  const list = (DATA.catalogs || []).filter((c) => !c.to || c.to >= today);
   if (!list.length) return `<div class="view"><div class="empty"><span class="ico">📰</span><b>Каталогів поки немає</b><span>Вони з'являться після наступного оновлення цін.</span></div></div>`;
+  const badge = (c) => !c.from ? "" : c.from > today ? `<span class="badge soon">З ${ddmm(c.from)}</span>`
+    : c.from >= recent ? `<span class="badge">Новий</span>` : c.to && c.to <= soon ? `<span class="badge last">${c.to === today ? "Останній день" : "До завтра"}</span>` : "";
+  const order = (a, b) => ((a.from > today) - (b.from > today)) || (b.from || "").localeCompare(a.from || "");
   const stores = [...new Set(list.map((c) => c.store))];
   return `<div class="view">${stores.map((k) => `<section class="sec"><div class="sec-h"><h2 style="display:flex;align-items:center;gap:8px">${logo(k)}${esc(sName(k))}</h2></div>
-    <div class="cats-grid">${list.filter((c) => c.store === k).map((c) => `<a class="mag" href="${esc(c.url)}" target="_blank" rel="noopener">
-      <div class="cv"><img src="${esc(c.cover)}" alt="" loading="lazy" referrerpolicy="no-referrer"></div><b>${esc(c.title)}</b><small>${esc(c.dates)}</small></a>`).join("")}</div></section>`).join("")}
+    <div class="cats-grid">${list.filter((c) => c.store === k).sort(order).map((c) => `<a class="mag" href="${esc(c.url)}" target="_blank" rel="noopener">
+      <div class="cv"><img src="${esc(c.cover)}" alt="" loading="lazy" referrerpolicy="no-referrer">${badge(c)}</div><b>${esc(c.title)}</b><small>${c.from && c.to ? `${ddmm(c.from)} – ${ddmm(c.to)}` : esc(c.dates)}</small></a>`).join("")}</div></section>`).join("")}
     <p class="note" style="margin-top:18px">Каталоги відкриваються на сайтах магазинів, Сільпо і Фаїно — на lovesales.com.ua.</p></div>`;
 }
 function favView() {
@@ -643,8 +731,9 @@ function render() {
   if (!DATA) return;
   let html;
   if (state.q.trim().length >= 2) {
-    const words = norm(state.q).split(/\s+/).filter(Boolean);
-    html = listView(`Пошук: «${state.q.trim()}»`, ITEMS.filter((it) => words.every((w) => it._n.includes(w))), false);
+    const { list, fixed } = search(state.q);
+    html = listView(`Пошук: «${state.q.trim()}»`, list, false);
+    if (fixed.length) html = html.replace('<div class="tools">', `<p class="hint">Можливо, ви мали на увазі: <b>${esc(fixed.join(", "))}</b></p><div class="tools">`);
   } else if (state.route === "catalog") {
     const dk = state.cat && state.cat.startsWith("__deals:") ? state.cat.slice(8) : null;
     html = state.cat === "__deals" ? listView("Усі акції", ITEMS.filter((it) => it.old))

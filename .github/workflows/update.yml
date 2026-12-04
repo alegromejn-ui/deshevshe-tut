@@ -41,14 +41,14 @@ jobs:
           echo "mode=$mode" >> "$GITHUB_OUTPUT"
           echo "Режим: $mode"
 
-      - name: Останні зібрані дані (для швидкої публікації)
-        if: steps.mode.outputs.mode == 'fast'
+      - name: Останні зібрані дані (швидка публікація і запасні ціни)
         id: sitedata
         uses: actions/cache/restore@v4
         with:
           path: |
             site/prices.json
             site/img
+            data/prices.json
           key: site-data-none
           restore-keys: site-data-
 
@@ -83,6 +83,7 @@ jobs:
           path: |
             site/prices.json
             site/img
+            data/prices.json
           key: site-data-${{ github.run_id }}
 
       - name: Зберегти історію цін

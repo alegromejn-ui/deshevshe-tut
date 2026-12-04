@@ -11,7 +11,7 @@ import sys
 import time
 import urllib.parse
 import urllib.request
-from datetime import datetime, timezone
+from datetime import date, datetime, timezone
 from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).parent))
@@ -417,7 +417,7 @@ def catalogs_lovesales(slug, store, label):
         cover = re.search(pat, s) or re.search(pat, get("https://www.lovesales.com.ua" + path) or "")
         if not cover:
             continue
-        out.append({"store": store, "title": title, "dates": f"{d1}.{m1} – {d2}.{m2}",
+        out.append({"store": store, "title": title, "dates": f"{d1}.{m1} – {d2}.{m2}", "_dates": f"{d1}.{m1}.{_}-{d2}.{m2}.{y2}",
                     "cover": cover.group(0), "url": "https://www.lovesales.com.ua" + path})
     return out
 
@@ -430,11 +430,41 @@ def catalogs_fayno():
     return catalogs_lovesales("fainomarket", "fayno", "Файно маркет")
 
 
+UA_MONTHS = ["січ", "лют", "бер", "квіт", "трав", "черв", "лип", "серп", "верес", "жовт", "листоп", "груд"]
+
+
+def parse_dates(text):
+    """'02.12-08.12.26', '25.11 - 08.12.2026', '24 листопада 2026 - 07 грудня 2026' → ('2026-12-02', '2026-12-08')."""
+    t = text.lower()
+    parts = []
+    for d, m, y in re.findall(r"(\d{1,2})\.(\d{1,2})(?:\.(\d{2,4}))?", t):
+        parts.append([int(d), int(m), int(y) if y else None])
+    if len(parts) < 2:
+        parts = []
+        for d, mon, y in re.findall(r"(\d{1,2})\s+([а-яіїєґ]+)\s*(\d{4})?", t):
+            m = next((i + 1 for i, p in enumerate(UA_MONTHS) if mon.startswith(p)), None)
+            if m:
+                parts.append([int(d), m, int(y) if y else None])
+    if len(parts) < 2:
+        return None, None
+    (d1, m1, y1), (d2, m2, y2) = parts[0], parts[-1]
+    y2 = y2 or datetime.now().year
+    if y2 < 100:
+        y2 += 2000
+    y1 = y1 + 2000 if y1 and y1 < 100 else (y1 or (y2 - 1 if m1 > m2 else y2))
+    try:
+        return date(y1, m1, d1).isoformat(), date(y2, m2, d2).isoformat()
+    except ValueError:
+        return None, None
+
+
 def collect_catalogs():
     out = []
     for fn in (catalogs_atb, catalogs_silpo, catalogs_fayno, catalogs_varus):
         try:
             got = fn()
+            for c in got:
+                c["from"], c["to"] = parse_dates(c.pop("_dates", None) or c["dates"])
             print(f"  {fn.__name__}: {len(got)}")
             out += got
         except Exception as e:  # noqa: BLE001
@@ -442,9 +472,20 @@ def collect_catalogs():
     return out
 
 
+def load_previous():
+    """Попередній збір (data/prices.json з кешу GitHub) — запасні ціни для магазину, що сьогодні не зібрався."""
+    try:
+        d = json.loads(OUT.read_text(encoding="utf-8"))
+        return d.get("items", []), d.get("stores", {}), d.get("updated", "")
+    except Exception:  # noqa: BLE001
+        return [], {}, ""
+
+
 def main():
     started = time.time()
     all_items, status = [], {}
+    prev_items, prev_stores, prev_updated = load_previous()
+    today = datetime.now(timezone.utc).isoformat(timespec="minutes")
     for key, fn in (("silpo", collect_silpo), ("maudau", collect_maudau), ("varus", collect_varus), ("rozetka", collect_rozetka), ("atb", collect_atb), ("fayno", collect_fayno)):
         print(f"== {STORES[key]['name']}")
         try:
@@ -454,6 +495,16 @@ def main():
         except Exception as e:  # noqa: BLE001
             print(f"  ! помилка: {e}", file=sys.stderr)
             status[key] = {"ok": False, "count": 0, "error": str(e)}
+            got = []
+        # магазин не зібрався або віддав підозріло мало — лишаємо його попередні ціни
+        old = [it for it in prev_items if it.get("store") == key]
+        if old and len(got) < 0.5 * len(old):
+            since = (prev_stores.get(key) or {}).get("asof") or prev_updated
+            print(f"  ! {key}: зібрано {len(got)} замість ~{len(old)} — лишаю ціни від {since[:10]}", file=sys.stderr)
+            all_items = [it for it in all_items if it.get("store") != key] + old
+            status[key] = {**status[key], "ok": False, "stale": True, "asof": since, "count": len(old)}
+        else:
+            status[key]["asof"] = today
 
     # прибрати дублікати (той самий товар у кількох категоріях магазину)
     uniq = {}
@@ -471,7 +522,7 @@ def main():
 
     OUT.parent.mkdir(parents=True, exist_ok=True)
     OUT.write_text(json.dumps({
-        "updated": datetime.now(timezone.utc).isoformat(timespec="minutes"),
+        "updated": today,
         "stores": {k: {**v, **status.get(k, {})} for k, v in STORES.items()},
         "groups": groups,
         "items": items,
