@@ -558,6 +558,46 @@ function similar(it, { storeKey = null, limit = 12 } = {}) {
 }
 const cheapestSimilar = (it, storeKey) => similar(it, { storeKey, limit: 1 })[0] || null;
 
+/* ---------- той самий товар в іншому магазині (для кошика) ---------- */
+const XSTOP = new Set(["упак", "пакет", "банка", "пляшк", "скло", "ваг", "вагов", "шт", "с/б", "з/б", "ж/б", "в/у", "в/г", "пет", "пэт", "м/у", "п/е", "тетра", "ванно", "стака", "короб", "пачка", "флоу", "torba", "пак", "сошет", "фил", "для", "the", "and", "with", "gat", "гат", "гр", "кг", "мл", "д/пак", "ф/пак", "т/пак", "ск/б", "уп"].map(fold));
+const XGEN = new Set(["стери", "пасте", "ультр", "напов", "пляшк", "стака", "фольг", "еколі", "класи", "оригі", "натур", "дезод", "охоло", "мита", "свіжи", "відбі", "вищий", "сорт", "гатун", "першо", "перши", "бутил", "фасов", "нарізк", "скибо", "слайс", "порці", "упако", "продукт", "виріб", "вироб"].map(fold));
+const QTY_X = /(\d+\s?[xх×*]\s?)?\d+(?:[.,]\d+)?\s?(?:кг|гр|г|мл|л|шт)(?![а-яіїєґa-z])/g;
+function xTokens(it) {
+  if (it._x) return it._x;
+  const src = fold(it.name + " " + (it.brand || "")).replace(QTY_X, " ");
+  const t = new Set();
+  for (const w of src.match(/\d+(?:[.,]\d+)?%|[a-zа-яіїєґ0-9]{3,}/g) || []) {
+    const k = w.includes("%") ? w.replace(",", ".") : w.slice(0, 5);
+    if (!XSTOP.has(k) && !/^\d+$/.test(k)) t.add(k);
+  }
+  it._pct = [...t].filter((w) => w.includes("%")).sort().join();
+  return (it._x = t);
+}
+function sameProduct(a, b) {
+  if (a.perKg !== b.perKg) return false;
+  if (a._amt && b._amt) { const r = a._amt / b._amt; if (r < 0.97 || r > 1.03) return false; }
+  else if (!a.perKg && (a._amt || b._amt)) return false;
+  const A = xTokens(a), B = xTokens(b);
+  if (a._pct !== b._pct) return false;
+  const ab = fold(a.brand || "").split(/\s+/)[0], bb = fold(b.brand || "").split(/\s+/)[0];
+  if (ab && ab.length >= 3 && !b._s.includes(ab)) return false;
+  if (bb && bb.length >= 3 && !a._s.includes(bb)) return false;
+  // усі слова коротшої назви мають бути в довшій; зайві слова — лише технічні («стерилізовані», «стакан»…)
+  const [S, L] = A.size <= B.size ? [A, B] : [B, A];
+  if (S.size < 2) return false;
+  for (const w of S) if (!L.has(w)) return false;
+  for (const w of L) if (!S.has(w) && !XGEN.has(w)) return false;
+  return true;
+}
+function sameIn(it, storeKey) {
+  let best = null;
+  for (const o of ITEMS) {
+    if (o.store !== storeKey || o === it || !allowed(o) || o.group !== it.group) continue;
+    if (sameProduct(it, o) && (!best || o.price < best.price)) best = o;
+  }
+  return best;
+}
+
 /* ---------- pieces ---------- */
 function photo(it, cls = "") {
   if (!it.sp) return `<div class="ph none ${cls}" aria-hidden="true">${esc(sName(it.store)[0])}</div>`;
@@ -705,17 +745,15 @@ function listView(title, list, back = true, cat = null) {
 function basketPlan(lines) {
   const stores = Object.keys(DATA.stores).filter((k) => DATA.stores[k].count > 0 && !state.off.has(k) && (!state.deliveryOnly || DATA.stores[k].delivery));
   const asIs = lines.reduce((s, [it, q]) => s + it.price * q, 0);
+  const match = new Map(lines.map(([it]) => [it.key, Object.fromEntries(stores.map((k) => [k, it.store === k ? it : sameIn(it, k)]))]));
   const perStore = stores.map((k) => {
     let total = 0, missing = 0;
-    for (const [it, q] of lines) {
-      const alt = it.store === k ? it : cheapestSimilar(it, k);
-      if (alt) total += alt.price * q; else missing++;
-    }
+    for (const [it, q] of lines) { const alt = match.get(it.key)[k]; if (alt) total += alt.price * q; else missing++; }
     return { k, total, missing };
   }).filter((x) => x.missing < lines.length).sort((a, b) => a.missing - b.missing || a.total - b.total);
   const optimal = lines.map(([it, q]) => {
     let best = allowed(it) ? it : null;
-    for (const o of similar(it, { limit: 30 })) if (!best || o.price < best.price) best = o;
+    for (const o of Object.values(match.get(it.key))) if (o && (!best || o.price < best.price)) best = o;
     return [it, q, best || it];
   });
   const optTotal = optimal.reduce((s, [, q, b]) => s + b.price * q, 0);
@@ -725,7 +763,7 @@ function basketPlan(lines) {
 
 function basketView() {
   const lines = Object.entries(basket).map(([k, q]) => [BYKEY.get(k), q]).filter(([it]) => it);
-  if (!lines.length) return `<div class="view"><div class="empty"><span class="ico">🛒</span><b>Кошик порожній</b><span>Додавайте товари кнопкою «+». Я порахую, у якому магазині весь кошик вийде найдешевше, і підкажу дешевші заміни.</span><a class="cta" href="#catalog" style="max-width:260px;text-decoration:none">До категорій</a></div></div>`;
+  if (!lines.length) return `<div class="view"><div class="empty"><span class="ico">🛒</span><b>Кошик порожній</b><span>Додавайте товари кнопкою «+». Я порахую, у якому магазині весь кошик вийде найдешевше, і підкажу, де той самий товар коштує менше.</span><a class="cta" href="#catalog" style="max-width:260px;text-decoration:none">До категорій</a></div></div>`;
   const p = basketPlan(lines);
   const save = p.asIs - p.optTotal;
   const groups = {};
@@ -737,15 +775,15 @@ function basketView() {
     <section class="plan">
       <h2>Де купити найдешевше</h2>
       <div class="opt"><span class="multi">${[...new Set(lines.map((l) => l[0].store))].map((k) => logo(k, "lg")).join("")}</span><div><div class="t">Як зараз у кошику</div><div class="s">${lines.length} товарів</div></div><div class="v">${money(p.asIs)} ₴</div></div>
-      ${p.perStore.map((x) => `<div class="opt"><span>${logo(x.k, "lg")}</span><div><div class="t">Усе в ${esc(sName(x.k))}</div><div class="s">${x.missing ? `немає схожих для ${x.missing} з ${lines.length}` : "є все або схожі заміни"}</div></div><div class="v">${money(x.total)} ₴${x.missing ? "" : (p.asIs - x.total > 0.5 ? `<small>−${money(p.asIs - x.total)} ₴</small>` : "")}</div></div>`).join("")}
-      <div class="opt win"><span class="multi">${p.optStores.map((k) => logo(k, "lg")).join("")}</span><div><div class="t">Оптимально</div><div class="s">кожен товар там, де найдешевше</div></div><div class="v">${money(p.optTotal)} ₴${save > 0.5 ? `<small>економія ${money(save)} ₴</small>` : ""}</div></div>
-      ${save > 0.5 ? `<button class="cta" type="button" data-optimize>Замінити на найдешевші (−${money(save)} ₴)</button>` : ""}
+      ${p.perStore.map((x) => `<div class="opt"><span>${logo(x.k, "lg")}</span><div><div class="t">Усе в ${esc(sName(x.k))}</div><div class="s">${x.missing ? `немає ${x.missing} з ${lines.length} товарів` : "є всі ці товари"}</div></div><div class="v">${money(x.total)} ₴${x.missing ? "" : (p.asIs - x.total > 0.5 ? `<small>−${money(p.asIs - x.total)} ₴</small>` : "")}</div></div>`).join("")}
+      <div class="opt win"><span class="multi">${p.optStores.map((k) => logo(k, "lg")).join("")}</span><div><div class="t">Оптимально</div><div class="s">кожен товар там, де він найдешевший</div></div><div class="v">${money(p.optTotal)} ₴${save > 0.5 ? `<small>економія ${money(save)} ₴</small>` : ""}</div></div>
+      ${save > 0.5 ? `<button class="cta" type="button" data-optimize>Купити кожен там, де дешевше (−${money(save)} ₴)</button>` : ""}
     </section>
     ${Object.entries(groups).map(([k, ls]) => `<section class="bgroup"><div class="bgroup-h">${logo(k, "lg")}${esc(sName(k))}<small>${money(ls.reduce((s, [it, q]) => s + it.price * q, 0))} ₴</small></div>
       ${ls.map(([it, q]) => { const b = optByKey.get(it.key); const cheaper = b && b !== it && b.price < it.price - 0.005;
         return `<div class="row">${photo(it).replace('class="ph', `data-open="${it.i}" class="ph`)}<div><div class="nm">${esc(it.name)}</div><div class="pp">${money(it.price)} ₴${it.perKg ? "/кг" : ""}${q > 1 ? ` × ${q} = ${money(it.price * q)} ₴` : ""}</div></div>
           <div class="r">${addCtl(it)}<a class="link" href="${esc(it.url)}" target="_blank" rel="noopener">${DATA.stores[it.store].delivery ? "Замовити ↗" : "На сайті ↗"}</a></div>
-          ${cheaper ? `<div class="swap">${logo(b.store)}<span>Дешевше: ${esc(b.name)} — <b>${money(b.price)} ₴</b> (−${money(it.price - b.price)})</span><button type="button" data-swap="${it.i}" data-to="${b.i}">Замінити</button></div>` : ""}
+          ${cheaper ? `<div class="swap">${logo(b.store)}<span>Цей самий товар у ${esc(sName(b.store))} — <b>${money(b.price)} ₴</b> (−${money(it.price - b.price)})</span><button type="button" data-swap="${it.i}" data-to="${b.i}">Купити там</button></div>` : ""}
         </div>`; }).join("")}
     </section>`).join("")}
     <div style="margin-top:16px;display:flex;gap:8px;justify-content:center">${state.confirmClear
