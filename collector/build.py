@@ -90,7 +90,7 @@ def main():
     SITE.mkdir(exist_ok=True)
     src = (WEB / "index.src.html").read_text(encoding="utf-8")
     logos = (WEB / "logos.json").read_text(encoding="utf-8")
-    src = src.replace('<meta charset="utf-8">\n', "", 1).replace("__LOGOS__", logos)
+    src = src.replace('<meta charset="utf-8">\n', "", 1).replace("__LOGOS__", logos).replace("__BUILD__", datetime.now(timezone.utc).isoformat(timespec="minutes"))
     (SITE / "index.html").write_text(HEAD + src + TAIL, encoding="utf-8")
     (SITE / "manifest.webmanifest").write_text(json.dumps(MANIFEST, ensure_ascii=False, indent=2), encoding="utf-8")
     ver = datetime.now(timezone.utc).strftime("%Y%m%d%H%M")

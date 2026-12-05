@@ -64,6 +64,7 @@ button { cursor: pointer; border: 0; background: none; padding: 0; }
 .brand h1 { white-space: nowrap; font-family: var(--font-display); font-size: 1.2rem; font-weight: 700; margin: 0; letter-spacing: -0.02em; display: flex; align-items: center; gap: 8px; }
 .brand h1 i { width: 28px; height: 28px; border-radius: 9px; background: linear-gradient(135deg, var(--accent), var(--accent-2)); display: grid; place-items: center; color: var(--on-accent); font-style: normal; font-size: .95rem; }
 .upd { display: flex; align-items: center; gap: 8px; min-width: 0; }
+#updated { white-space: nowrap; line-height: 1.3; }
 .upd .round { flex: none; color: var(--accent); }
 .upd .round.spin svg { animation: spin .8s linear infinite; }
 @keyframes spin { to { transform: rotate(360deg); } }
@@ -341,6 +342,7 @@ const store = {
   get(k, d) { try { const v = localStorage.getItem(k); return v ? JSON.parse(v) : d; } catch { return d; } },
   set(k, v) { try { localStorage.setItem(k, JSON.stringify(v)); } catch {} }
 };
+const BUILD = "__BUILD__";
 const $ = (id) => document.getElementById(id);
 const esc = (s) => String(s ?? "").replace(/[&<>"]/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" }[c]));
 const money = (n) => n == null ? "" : n.toLocaleString("uk-UA", { minimumFractionDigits: 2, maximumFractionDigits: 2 });
@@ -1004,7 +1006,12 @@ window.addEventListener("hashchange", () => { closeSheet(); go(location.hash.sli
     ITEMS.forEach((it, i) => { it.i = i; it.key = it.store + "|" + it.url; BYKEY.set(it.key, it); });
     prepare();
     const d = new Date(DATA.updated);
-    $("updated").textContent = (offline ? "Без мережі · " : "") + `Ціни на ${d.toLocaleDateString("uk-UA", { day: "numeric", month: "long" })}, ${d.toLocaleTimeString("uk-UA", { hour: "2-digit", minute: "2-digit" })}`;
+    const when = (x) => `${x.toLocaleDateString("uk-UA", { day: "numeric", month: "short" })}, ${x.toLocaleTimeString("uk-UA", { hour: "2-digit", minute: "2-digit" })}`;
+    const bv = new Date(BUILD);
+    $("updated").innerHTML = (offline ? "Без мережі<br>" : "") + `Ціни: ${when(d)}` + (isNaN(bv) ? "" : `<br>Версія: ${when(bv)}`);
+    const seen = store.get("build", null);
+    if (seen && seen !== BUILD && !isNaN(bv)) toast(`Застосунок оновлено (версія ${when(bv)})`);
+    store.set("build", BUILD);
     render();
   } catch (err) {
     $("view").innerHTML = `<div class="empty"><span class="ico">⚠️</span><b>Не вдалося завантажити ціни</b><span>Перевірте інтернет і спробуйте ще раз.</span><button onclick="location.reload()" style="margin-top:14px;padding:12px 22px;border:0;border-radius:14px;background:#0e6b4e;color:#fff;font:inherit;font-weight:700">Спробувати ще</button></div>`;
