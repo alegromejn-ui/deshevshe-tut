@@ -15,7 +15,7 @@ from datetime import date, datetime, timezone
 from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).parent))
-from categories import CATEGORIES, MAUDAU, MAUDAU_MAX_PAGES, NOT_FOOD, OTHER, ROZETKA, ROZETKA_PER_CAT, VARUS  # noqa: E402
+from categories import CATEGORIES, MAUDAU, MAUDAU_MAX_PAGES, NOT_FOOD, OTHER, ROZETKA, ROZETKA_PER_CAT, VARUS, AUCHAN  # noqa: E402
 
 UA = "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/130.0 Safari/537.36"
 OUT = Path(__file__).resolve().parent.parent / "data" / "prices.json"
@@ -30,6 +30,7 @@ MAUDAU_API = "https://backend.prod.maudau.click/v1/user"
 RZ_SEARCH = "https://search.rozetka.com.ua/ua/search/api/v6/"
 RZ_GOODS = "https://product-api.rozetka.com.ua/v4/goods/get-main"
 RZ_FOOD = ".4626923."
+AUCHAN_API = "https://stores-api.zakaz.ua/stores/48246401"  # Ашан Почайна (Київ) у каталозі zakaz.ua
 VARUS_API = "https://varus.ua/api/catalog/vue_storefront_catalog_2/product_v2/_search"  # розділ «Алкогольні напої та продукти харчування»
 
 STORES = {
@@ -37,6 +38,7 @@ STORES = {
     "atb": {"name": "АТБ", "delivery": False, "note": "ціни магазину в Жашкові, вул. Миру, 7"},
     "fayno": {"name": "Фаїно Маркет", "delivery": False, "note": "лише акційні товари"},
     "varus": {"name": "Varus", "delivery": True, "note": "товари з доставкою Новою поштою"},
+    "auchan": {"name": "Ашан", "delivery": False, "note": "ціни Ашану (Київ) з каталогу zakaz.ua"},
     "rozetka": {"name": "Rozetka", "delivery": True, "note": "популярні товари з пошуку Rozetka"},
     "maudau": {"name": "MAUDAU", "delivery": True, "note": "маркетплейс, доставка Новою поштою"},
 }
@@ -331,6 +333,51 @@ def collect_varus():
     return items
 
 
+# ---------- Ашан (zakaz.ua) ----------
+POULTRY = ("кур", "курч", "індич", "індик", "качк", "качин", "гуск", "перепел", "бройлер")
+
+
+def auchan_cat(cid, cat_name, by_name):
+    out = []
+    for page in range(1, 40):
+        d = get(f"{AUCHAN_API}/categories/{cid}/products/?page={page}&per_page=100", as_json=True) or {}
+        res = d.get("results") or []
+        for r in res:
+            name = (r.get("title") or "").strip()
+            if not r.get("in_stock") or not r.get("price") or "уцінка" in name.lower():
+                continue
+            price = r["price"] / 100
+            disc = r.get("discount") or {}
+            old = disc["old_price"] / 100 if disc.get("status") and disc.get("old_price") else None
+            name_cat = cat_name
+            if cat_name == "__meat":
+                name_cat = "М'ясо птиці" if any(w in name.lower() for w in POULTRY) else "Свинина, яловичина"
+            img = (r.get("img") or {}).get("s350x350")
+            it = make_item("auchan", by_name[name_cat], name, price, old, r.get("web_url"), img, per_kg=r.get("unit") == "kg")
+            if it:
+                tm = (r.get("producer") or {}).get("trademark")
+                if tm:
+                    it["brand"] = tm
+                out.append(it)
+        if len(res) < 100:
+            break
+    return out
+
+
+def collect_auchan():
+    from concurrent.futures import ThreadPoolExecutor
+    by_name = {c[1]: c for c in CATEGORIES}
+    items, seen = [], set()
+    with ThreadPoolExecutor(4) as ex:
+        results = ex.map(lambda kv: auchan_cat(kv[0], kv[1], by_name), AUCHAN.items())
+        for (cid, cat_name), got in zip(AUCHAN.items(), results):
+            new = [i for i in got if i["url"] not in seen]
+            seen.update(i["url"] for i in new)
+            items.extend(new)
+            print(f"  Ашан / {cid} → {cat_name}: {len(new)}")
+    return items
+
+
 # ---------- Rozetka ----------
 def rozetka_ids(query, limit):
     ids = []
@@ -458,9 +505,13 @@ def parse_dates(text):
         return None, None
 
 
+def catalogs_auchan():
+    return catalogs_lovesales("auchan", "auchan", "Ашан")
+
+
 def collect_catalogs():
     out = []
-    for fn in (catalogs_atb, catalogs_silpo, catalogs_fayno, catalogs_varus):
+    for fn in (catalogs_atb, catalogs_silpo, catalogs_fayno, catalogs_varus, catalogs_auchan):
         try:
             got = fn()
             for c in got:
@@ -486,7 +537,7 @@ def main():
     all_items, status = [], {}
     prev_items, prev_stores, prev_updated = load_previous()
     today = datetime.now(timezone.utc).isoformat(timespec="minutes")
-    for key, fn in (("silpo", collect_silpo), ("maudau", collect_maudau), ("varus", collect_varus), ("rozetka", collect_rozetka), ("atb", collect_atb), ("fayno", collect_fayno)):
+    for key, fn in (("silpo", collect_silpo), ("maudau", collect_maudau), ("varus", collect_varus), ("auchan", collect_auchan), ("rozetka", collect_rozetka), ("atb", collect_atb), ("fayno", collect_fayno)):
         print(f"== {STORES[key]['name']}")
         try:
             got = fn()

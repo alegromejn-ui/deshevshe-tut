@@ -314,7 +314,7 @@ h3.group { font-size: .72rem; letter-spacing: .08em; text-transform: uppercase; 
 
 <script>
 const LOGO = __LOGOS__;
-const STORE_COLOR = { silpo: "var(--silpo)", atb: "var(--atb)", fayno: "var(--fayno)", maudau: "var(--maudau)", rozetka: "#05bc52", varus: "#f37021" };
+const STORE_COLOR = { silpo: "var(--silpo)", atb: "var(--atb)", fayno: "var(--fayno)", maudau: "var(--maudau)", rozetka: "#05bc52", varus: "#f37021", auchan: "#e2001a" };
 const STAPLES = ["Молоко, вершки", "Яйця", "Хліб, батон", "Крупи", "Макаронні вироби", "Сіль, цукор", "Олія та оцет", "Масло, маргарин", "Сири", "Овочі", "Кава", "Чай"];
 const PAGE = 40;
 const ROUTES = ["home", "catalog", "catalogs", "basket", "favorites"];
@@ -767,7 +767,7 @@ function catalogsView() {
   return `<div class="view">${stores.map((k) => `<section class="sec"><div class="sec-h"><h2 style="display:flex;align-items:center;gap:8px">${logo(k)}${esc(sName(k))}</h2></div>
     <div class="cats-grid">${list.filter((c) => c.store === k).sort(order).map((c) => `<a class="mag" href="${esc(c.url)}" target="_blank" rel="noopener">
       <div class="cv"><img src="${esc(c.cover)}" alt="" loading="lazy" referrerpolicy="no-referrer">${badge(c)}</div><b>${esc(c.title)}</b><small>${c.from && c.to ? `${ddmm(c.from)} – ${ddmm(c.to)}` : esc(c.dates)}</small></a>`).join("")}</div></section>`).join("")}
-    <p class="note" style="margin-top:18px">Каталоги відкриваються на сайтах магазинів, Сільпо і Фаїно — на lovesales.com.ua.</p></div>`;
+    <p class="note" style="margin-top:18px">Каталоги відкриваються на сайтах магазинів, Сільпо, Фаїно й Ашану — на lovesales.com.ua.</p></div>`;
 }
 function favView() {
   const favs = ITEMS.filter((it) => fav.has(it.key));
