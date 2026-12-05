@@ -213,6 +213,19 @@ h3.group { font-size: .72rem; letter-spacing: .08em; text-transform: uppercase; 
 .plan h2 { font-family: var(--font-display); font-weight: 500; font-size: 1rem; margin: 0; }
 .opt { display: grid; grid-template-columns: auto minmax(0, 1fr) auto; gap: 10px; align-items: center; padding: 10px; border-radius: 14px; background: var(--surface-2); }
 .opt.win { background: var(--accent-soft); }
+button.opt { width: 100%; border: 0; font: inherit; color: inherit; text-align: left; cursor: pointer; grid-template-columns: auto minmax(0, 1fr) auto auto; }
+.opt .chev { font-style: normal; font-size: 1.2rem; color: var(--muted); transition: transform .2s; }
+.opt[aria-expanded="true"] .chev { transform: rotate(90deg); }
+.plist { display: grid; gap: 6px; margin: -4px 0 4px; padding: 0 4px; }
+.pl { display: grid; grid-template-columns: auto minmax(0, 1fr) auto; grid-template-areas: "l n p" "l n g"; column-gap: 10px; align-items: center; padding: 8px 10px; border-radius: 12px; border: 1px solid var(--line); color: inherit; text-decoration: none; background: var(--surface); }
+.pl .logo { grid-area: l; }
+.pl .nm { grid-area: n; font-size: .82rem; line-height: 1.25; overflow: hidden; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; }
+.pl b { grid-area: p; text-align: right; font-size: .86rem; font-variant-numeric: tabular-nums; }
+.pl b small { display: block; font-weight: 600; font-size: .68rem; color: var(--muted); }
+.pl .go { grid-area: g; text-align: right; font-size: .74rem; font-weight: 800; color: var(--accent); white-space: nowrap; }
+.pl.miss { opacity: .6; }
+.pl.miss .logo { visibility: hidden; }
+.pl.miss .go { color: var(--muted); font-weight: 600; }
 .opt .t { font-weight: 700; font-size: .9rem; }
 .opt .s { color: var(--muted); font-size: .76rem; }
 .opt .v { font-weight: 800; font-variant-numeric: tabular-nums; text-align: right; }
@@ -761,7 +774,13 @@ function basketPlan(lines) {
   });
   const optTotal = optimal.reduce((s, [, q, b]) => s + b.price * q, 0);
   const optStores = [...new Set(optimal.map((x) => x[2].store))];
-  return { asIs, perStore, optimal, optTotal, optStores };
+  return { asIs, perStore, optimal, optTotal, optStores, match };
+}
+
+function planList(rows) {
+  return `<div class="plist">${rows.map(([it, q, b]) => b
+    ? `<a class="pl" href="${esc(b.url)}" target="_blank" rel="noopener">${logo(b.store)}<span class="nm">${esc(b.name)}</span><b>${money(b.price * q)} ₴${q > 1 ? `<small>${q} × ${money(b.price)}</small>` : ""}</b><span class="go">${DATA.stores[b.store].delivery ? "Замовити" : "Відкрити"} ↗</span></a>`
+    : `<div class="pl miss"><span class="logo"></span><span class="nm">${esc(it.name)}</span><span class="go">немає в цьому магазині</span></div>`).join("")}</div>`;
 }
 
 function basketView() {
@@ -778,8 +797,8 @@ function basketView() {
     <section class="plan">
       <h2>Де купити найдешевше</h2>
       <div class="opt"><span class="multi">${[...new Set(lines.map((l) => l[0].store))].map((k) => logo(k, "lg")).join("")}</span><div><div class="t">Як зараз у кошику</div><div class="s">${lines.length} товарів</div></div><div class="v">${money(p.asIs)} ₴</div></div>
-      ${p.perStore.map((x) => `<div class="opt"><span>${logo(x.k, "lg")}</span><div><div class="t">Усе в ${esc(sName(x.k))}</div><div class="s">${x.missing ? `немає ${x.missing} з ${lines.length} товарів` : "є всі ці товари"}</div></div><div class="v">${money(x.total)} ₴${x.missing ? "" : (p.asIs - x.total > 0.5 ? `<small>−${money(p.asIs - x.total)} ₴</small>` : "")}</div></div>`).join("")}
-      <div class="opt win"><span class="multi">${p.optStores.map((k) => logo(k, "lg")).join("")}</span><div><div class="t">Оптимально</div><div class="s">кожен товар там, де він найдешевший</div></div><div class="v">${money(p.optTotal)} ₴${save > 0.5 ? `<small>економія ${money(save)} ₴</small>` : ""}</div></div>
+      ${p.perStore.map((x) => `<button class="opt" type="button" data-plan="${x.k}" aria-expanded="${state.planOpen === x.k}"><span>${logo(x.k, "lg")}</span><div><div class="t">Усе в ${esc(sName(x.k))}</div><div class="s">${x.missing ? `немає ${x.missing} з ${lines.length} товарів` : "є всі ці товари"}</div></div><div class="v">${money(x.total)} ₴${x.missing ? "" : (p.asIs - x.total > 0.5 ? `<small>−${money(p.asIs - x.total)} ₴</small>` : "")}</div><i class="chev">›</i></button>${state.planOpen === x.k ? planList(lines.map(([it, q]) => [it, q, p.match.get(it.key)[x.k]])) : ""}`).join("")}
+      <button class="opt win" type="button" data-plan="__opt" aria-expanded="${state.planOpen === "__opt"}"><span class="multi">${p.optStores.map((k) => logo(k, "lg")).join("")}</span><div><div class="t">Оптимально</div><div class="s">кожен товар там, де він найдешевший</div></div><div class="v">${money(p.optTotal)} ₴${save > 0.5 ? `<small>економія ${money(save)} ₴</small>` : ""}</div><i class="chev">›</i></button>${state.planOpen === "__opt" ? planList(p.optimal) : ""}
       ${save > 0.5 ? `<button class="cta" type="button" data-optimize>Купити кожен там, де дешевше (−${money(save)} ₴)</button>` : ""}
     </section>
     ${Object.entries(groups).map(([k, ls]) => `<section class="bgroup"><div class="bgroup-h">${logo(k, "lg")}${esc(sName(k))}<small>${money(ls.reduce((s, [it, q]) => s + it.price * q, 0))} ₴</small></div>
@@ -913,7 +932,7 @@ function go(route) {
 
 /* ---------- events ---------- */
 document.addEventListener("click", (e) => {
-  const el = e.target.closest("[data-facet],[data-inc],[data-dec],[data-fav],[data-open],[data-np],[data-store],[data-cat],[data-back],[data-more],[data-close],[data-swap],[data-optimize],[data-clear],[data-scroll],[data-group],.tab");
+  const el = e.target.closest("[data-plan],[data-facet],[data-inc],[data-dec],[data-fav],[data-open],[data-np],[data-store],[data-cat],[data-back],[data-more],[data-close],[data-swap],[data-optimize],[data-clear],[data-scroll],[data-group],.tab");
   if (!el) return;
   const d = el.dataset;
   if (el.classList.contains("tab")) {
@@ -934,6 +953,7 @@ document.addEventListener("click", (e) => {
   if (d.close != null) { closeSheet(); return; }
   if (d.open != null) { openSheet(+d.open); return; }
   if (d.np != null) { state.deliveryOnly = !state.deliveryOnly; state.shown = PAGE; savePrefs(); render(); return; }
+  if (d.plan != null) { state.planOpen = state.planOpen === d.plan ? null : d.plan; render(); return; }
   if (d.facet != null) { const i = +d.facet; const f = state.fsel[i] || (state.fsel[i] = new Set()); f.has(d.val) ? f.delete(d.val) : f.add(d.val); state.shown = PAGE; render(); return; }
   if (d.store) { state.off.has(d.store) ? state.off.delete(d.store) : state.off.add(d.store); state.shown = PAGE; savePrefs(); render(); return; }
   if (d.cat) { state.fcat = null; state.fromHome = state.route === "home" && !state.q; state.route = "catalog"; state.cat = d.cat; state.shown = PAGE; if (location.hash !== "#catalog") history.replaceState(null, "", "#catalog"); render(); window.scrollTo({ top: 0 }); return; }
