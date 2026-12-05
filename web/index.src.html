@@ -591,8 +591,19 @@ function xTokens(it) {
 }
 const xBrand = (it) => it._xbr || (it._xbr = new Set((fold(it.brand || "").match(/[a-zа-яіїєґ0-9]{3,}/g) || []).map((w) => w.slice(0, 5))));
 // скільки «зайвих» слів має довша назва, якщо всі слова коротшої в ній є (з урахуванням скорочень «карам.», «мол.»); -1 — не той товар
+// штрихкоди: 1 — є спільний, -1 — в обох є, але різні (інший товар), 0 — невідомо
+function eanRel(a, b) {
+  if (!a.ean || !b.ean || !a.ean.length || !b.ean.length) return 0;
+  return a.ean.some((x) => b.ean.includes(x)) ? 1 : -1;
+}
 function extraWords(a, b) {
-  if (a.perKg !== b.perKg || a.group !== b.group) return -1;
+  const er = eanRel(a, b);
+  if (er === 1) {
+    if (a.perKg !== b.perKg) return -1;
+    if (a._amt && b._amt) { const r = a._amt / b._amt; if (r < 0.9 || r > 1.1) return -1; }
+    return 0;
+  }
+  if (er === -1 || a.perKg !== b.perKg || a.group !== b.group) return -1;
   if (a._amt && b._amt) { const r = a._amt / b._amt; if (r < 0.97 || r > 1.03) return -1; }
   else if (!a.perKg && (a._amt || b._amt)) return -1;
   const A = xTokens(a), B = xTokens(b);
@@ -625,7 +636,7 @@ function extraWords(a, b) {
 function bestIn(it, storeKey) {
   let best = null, be = 99;
   for (const o of ITEMS) {
-    if (o.store !== storeKey || o === it || o.group !== it.group || !allowed(o)) continue;
+    if (o.store !== storeKey || o === it || (o.group !== it.group && eanRel(it, o) !== 1) || !allowed(o)) continue;
     const e = extraWords(it, o);
     if (e >= 0 && (e < be || (e === be && o.price < best.price))) { best = o; be = e; }
   }

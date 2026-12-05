@@ -108,6 +108,17 @@ def make_item(store, cat, name, price, old_price, url, image, qty_text=None, per
     return item
 
 
+def eans(*vals):
+    """Штрихкоди товару в одному вигляді: лише цифри, без нулів попереду; без внутрішніх кодів магазину (починаються з 2)."""
+    out = []
+    for v in vals:
+        for x in (v if isinstance(v, (list, tuple)) else re.split(r"[_,;/\s]+", str(v or ""))):
+            d = re.sub(r"\D", "", str(x)).lstrip("0")
+            if 8 <= len(d) <= 14 and not d.startswith("2") and d not in out:
+                out.append(d)
+    return out
+
+
 # ---------- Сільпо ----------
 def silpo_promo_expired(api, p):
     """Особливі акції (classActivity ≠ 1) бувають одноденні, і в списку товарів їхня ціна лишається після завершення.
@@ -121,6 +132,29 @@ def silpo_promo_expired(api, p):
         print(f"  Сільпо: акція скінчилась ({max(stops)}) — {p['title']}: {p['price']} → {p['oldPrice']}")
         return True
     return False
+
+
+def silpo_barcodes(items, prev_items):
+    """Штрихкоди Сільпо є лише в картці товару. Беремо з минулого збору, а картки качаємо тільки для нових товарів."""
+    from concurrent.futures import ThreadPoolExecutor
+    api = SILPO_API.format(branch=SILPO_BRANCH)
+    known = {it["url"]: it.get("ean") for it in prev_items if it.get("store") == "silpo" and "ean" in it}
+    todo = []
+    for it in items:
+        if it["url"] in known:
+            if known[it["url"]]:
+                it["ean"] = known[it["url"]]
+        else:
+            todo.append(it)
+
+    def fetch(it):
+        d = get(f"{api}/products/{it['url'].rsplit('/', 1)[1]}", as_json=True)
+        if d is not None:
+            it["ean"] = eans(d.get("barcodes") or [])
+    started = time.time()
+    with ThreadPoolExecutor(8) as ex:
+        list(ex.map(fetch, todo))
+    print(f"  Сільпо: штрихкоди — {len(items) - len(todo)} з минулого збору, {len(todo)} нових карток за {time.time() - started:.0f} с")
 
 
 def collect_silpo():
@@ -303,7 +337,7 @@ def collect_maudau():
 
 
 # ---------- Varus ----------
-VARUS_FIELDS = "name,sku,url_path,forNewPost,sqpp_data_region_default,brand_data.name,packingtype,fv_image_timestamp,markdown_id"
+VARUS_FIELDS = "name,sku,url_path,forNewPost,sqpp_data_region_default,brand_data.name,packingtype,fv_image_timestamp,markdown_id,barCode"
 
 
 def varus_cat(cid, cat):
@@ -330,6 +364,8 @@ def varus_cat(cid, cat):
             if it:
                 if (h.get("brand_data") or {}).get("name") not in (None, "", "Без бренду"):
                     it["brand"] = h["brand_data"]["name"]
+                if eans(h.get("barCode")):
+                    it["ean"] = eans(h.get("barCode"))
                 out.append(it)
         if len(hits) < 500:
             break
@@ -375,6 +411,8 @@ def auchan_cat(cid, cat_name, by_name):
                 tm = (r.get("producer") or {}).get("trademark")
                 if tm:
                     it["brand"] = tm
+                if eans(r.get("eans") or r.get("ean")):
+                    it["ean"] = eans(r.get("eans") or r.get("ean"))
                 out.append(it)
         if len(res) < 100:
             break
@@ -420,6 +458,8 @@ def rozetka_item(gid, cat):
     it = make_item("rozetka", cat, title, d.get("price"), d.get("old_price"), d.get("href"), img)
     if it and d.get("brand"):
         it["brand"] = d["brand"]
+    if it and eans(d.get("article")):
+        it["ean"] = eans(d.get("article"))
     return it
 
 
@@ -558,6 +598,8 @@ def main():
         print(f"== {STORES[key]['name']}")
         try:
             got = fn()
+            if key == "silpo":
+                silpo_barcodes(got, prev_items)
             status[key] = {"ok": True, "count": len(got)}
             all_items.extend(got)
         except Exception as e:  # noqa: BLE001
