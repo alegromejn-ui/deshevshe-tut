@@ -109,6 +109,20 @@ def make_item(store, cat, name, price, old_price, url, image, qty_text=None, per
 
 
 # ---------- Сільпо ----------
+def silpo_promo_expired(api, p):
+    """Особливі акції (classActivity ≠ 1) бувають одноденні, і в списку товарів їхня ціна лишається після завершення.
+    Для таких товарів дивимось картку: якщо всі акції вже скінчились — знижки немає."""
+    if not p.get("oldPrice") or not any(x.get("classActivity") not in (None, 1) for x in p.get("promotions") or []):
+        return False
+    d = get(f"{api}/products/{p['slug']}", as_json=True) or {}
+    stops = [(x.get("stopAt") or "")[:10] for x in d.get("promotionsDetails") or [] if x.get("type") == "promo"]
+    today = datetime.now(timezone.utc).strftime("%Y-%m-%d")
+    if stops and all(st and st < today for st in stops):
+        print(f"  Сільпо: акція скінчилась ({max(stops)}) — {p['title']}: {p['price']} → {p['oldPrice']}")
+        return True
+    return False
+
+
 def collect_silpo():
     items = []
     api = SILPO_API.format(branch=SILPO_BRANCH)
@@ -126,6 +140,9 @@ def collect_silpo():
                         continue
                     img = f"https://images.silpo.ua/products/300x300/webp/{p['icon']}" if p.get("icon") else None
                     url = f"https://silpo.ua/product/{p['slug']}"
+                    if silpo_promo_expired(api, p):  # API ще віддає ціну акції, що вже скінчилась — беремо звичайну
+                        p["price"] = p["displayPrice"] = p["oldPrice"]
+                        p["oldPrice"] = p["displayOldPrice"] = None
                     if p.get("ratio") == "кг":  # ваговий товар: price — це ціна за 1 кг
                         it = make_item("silpo", cat, p["title"], p.get("price"), p.get("oldPrice"), url, img, per_kg=True)
                     else:
