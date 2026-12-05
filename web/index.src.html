@@ -575,7 +575,8 @@ const cheapestSimilar = (it, storeKey) => similar(it, { storeKey, limit: 1 })[0]
 
 /* ---------- той самий товар в іншому магазині (для кошика) ---------- */
 const XSTOP = new Set(["упак", "пакет", "банка", "пляшк", "скло", "ваг", "вагов", "шт", "с/б", "з/б", "ж/б", "в/у", "в/г", "пет", "пэт", "м/у", "п/е", "тетра", "ванно", "стака", "короб", "пачка", "флоу", "torba", "пак", "сошет", "фил", "для", "the", "and", "with", "gat", "гат", "гр", "кг", "мл", "д/пак", "ф/пак", "т/пак", "ск/б", "уп"].map(fold));
-const XGEN = new Set(["стери", "пасте", "ультр", "напов", "пляшк", "стака", "фольг", "еколі", "класи", "оригі", "натур", "дезод", "охоло", "мита", "свіжи", "відбі", "вищий", "сорт", "гатун", "першо", "перши", "бутил", "фасов", "нарізк", "скибо", "слайс", "порці", "упако", "продукт", "виріб", "вироб"].map(fold));
+const XGEN = new Set(["стери", "пасте", "ультр", "напов", "пляшк", "стака", "фольг", "еколі", "класи", "оригі", "натур", "дезод", "охоло", "мита", "свіжи", "відбі", "вищий", "сорт", "гатун", "першо", "перши", "бутил", "фасов", "нарізк", "зі", "смако", "смаку", "смак", "начин", "нач", "молоч", "мол", "з/нач", "наповн", "скибо", "слайс", "порці", "упако", "продукт", "виріб", "вироб"].map(fold));
+const XDESC = new Set(["розчи", "смаже", "безал", "сильн", "газов", "сильн", "питни", "столо", "мінер"].map(fold));
 const QTY_X = /(\d+\s?[xх×*]\s?)?\d+(?:[.,]\d+)?\s?(?:кг|гр|г|мл|л|шт)(?![а-яіїєґa-z])/g;
 function xTokens(it) {
   if (it._x) return it._x;
@@ -589,32 +590,55 @@ function xTokens(it) {
   return (it._x = t);
 }
 const xBrand = (it) => it._xbr || (it._xbr = new Set((fold(it.brand || "").match(/[a-zа-яіїєґ0-9]{3,}/g) || []).map((w) => w.slice(0, 5))));
-function sameProduct(a, b) {
-  if (a.perKg !== b.perKg) return false;
-  if (a._amt && b._amt) { const r = a._amt / b._amt; if (r < 0.97 || r > 1.03) return false; }
-  else if (!a.perKg && (a._amt || b._amt)) return false;
+// скільки «зайвих» слів має довша назва, якщо всі слова коротшої в ній є (з урахуванням скорочень «карам.», «мол.»); -1 — не той товар
+function extraWords(a, b) {
+  if (a.perKg !== b.perKg || a.group !== b.group) return -1;
+  if (a._amt && b._amt) { const r = a._amt / b._amt; if (r < 0.97 || r > 1.03) return -1; }
+  else if (!a.perKg && (a._amt || b._amt)) return -1;
   const A = xTokens(a), B = xTokens(b);
-  if (a._pct !== b._pct) return false;
-  // усі слова коротшої назви мають бути в довшій; зайві слова — лише технічні («стерилізовані», «стакан»…)
+  if (a._pct !== b._pct) return -1;
+  const brand = new Set([...xBrand(a), ...xBrand(b)]);
   const [S, L] = A.size <= B.size ? [A, B] : [B, A];
-  const brand = new Set([...xBrand(a), ...xBrand(b)]);  // бренд один магазин пише, інший — ні («Roshen Lacmi» / «Lacmi»)
-  const core = [...S].filter((w) => !brand.has(w)).length;
-  if (core < 2) return false;
-  let noBrand = false;
-  for (const w of S) if (!L.has(w)) { if (!brand.has(w)) return false; noBrand = true; }
-  for (const w of L) if (!S.has(w) && brand.has(w)) noBrand = true;
-  if (noBrand && core < 3) return false;  // без бренду короткої назви («Томат черрі») замало, щоб бути певним
-  for (const w of L) if (!S.has(w) && !XGEN.has(w) && !brand.has(w)) return false;
-  return true;
+  const hit = (w, set) => { if (set.has(w)) return w; if (w.length >= 3) for (const x of set) if (x.startsWith(w) || (x.length >= 3 && w.startsWith(x))) return x; return null; };
+  const used = new Set(); let core = 0, shared = 0, noBrand = false;
+  for (const w of S) {
+    const m = hit(w, L);
+    if (m) { used.add(m); if (!brand.has(w)) core++; if (brand.has(w) || /^[a-z]/.test(w)) shared++; }
+    else if (brand.has(w)) noBrand = true; else return -1;
+  }
+  if (core < 2) return -1;
+  let extra = 0;
+  for (const w of L) if (!used.has(w) && !XGEN.has(w)) {
+    if (brand.has(w)) noBrand = true;
+    else if (/^[a-z]/.test(w)) return -1;  // зайве латинське слово — це зазвичай інша лінійка («Lion White» ≠ «Lion»)
+    else if (XDESC.has(w)) continue;
+    else extra++;
+  }
+  if (noBrand && core < 3) return -1;          // без бренду коротка назва («Томат черрі») — замало, щоб бути певним
+  // бренд з кількох слів має бути або весь, або ніде («Golden Pasta» ≠ «La Pasta»)
+  for (const [x, y] of [[a, b], [b, a]]) { const br = [...xBrand(x)]; const k = br.filter((w) => hit(w, xTokens(y))).length; if (k && k < br.length) return -1; }
+  // зайві слова в довшій назві: лише описові, або коротша назва скорочена («карам.», «мол.») — тоді до 3 слів однієї марки
+  const shortItem = S === A ? a : b;
+  if (extra && (!shared || extra > 3 || !/[а-яіїєґa-z]{2}\./i.test(shortItem.name))) return -1;
+  return extra;
+}
+function bestIn(it, storeKey) {
+  let best = null, be = 99;
+  for (const o of ITEMS) {
+    if (o.store !== storeKey || o === it || o.group !== it.group || !allowed(o)) continue;
+    const e = extraWords(it, o);
+    if (e >= 0 && (e < be || (e === be && o.price < best.price))) { best = o; be = e; }
+  }
+  return [best, be];
 }
 function sameIn(it, storeKey) {
-  let best = null;
-  for (const o of ITEMS) {
-    if (o.store !== storeKey || o === it || !allowed(o) || o.group !== it.group) continue;
-    if (sameProduct(it, o) && (!best || o.price < best.price)) best = o;
-  }
-  return best;
+  const [o, e] = bestIn(it, storeKey);
+  if (!o || e === 0) return o;
+  // назви відрізняються формулюванням — беремо лише якщо й навпаки цей товар найкраще відповідає нашому (інакше це інший смак)
+  const back = bestIn(o, it.store);
+  return back[0] === it || (back[1] === e && extraWords(o, it) === e) ? o : null;
 }
+const sameProduct = (a, b) => extraWords(a, b) >= 0;
 
 /* ---------- pieces ---------- */
 function photo(it, cls = "") {
