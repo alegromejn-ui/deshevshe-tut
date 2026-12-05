@@ -573,20 +573,23 @@ function xTokens(it) {
   it._pct = [...t].filter((w) => w.includes("%")).sort().join();
   return (it._x = t);
 }
+const xBrand = (it) => it._xbr || (it._xbr = new Set((fold(it.brand || "").match(/[a-zа-яіїєґ0-9]{3,}/g) || []).map((w) => w.slice(0, 5))));
 function sameProduct(a, b) {
   if (a.perKg !== b.perKg) return false;
   if (a._amt && b._amt) { const r = a._amt / b._amt; if (r < 0.97 || r > 1.03) return false; }
   else if (!a.perKg && (a._amt || b._amt)) return false;
   const A = xTokens(a), B = xTokens(b);
   if (a._pct !== b._pct) return false;
-  const ab = fold(a.brand || "").split(/\s+/)[0], bb = fold(b.brand || "").split(/\s+/)[0];
-  if (ab && ab.length >= 3 && !b._s.includes(ab)) return false;
-  if (bb && bb.length >= 3 && !a._s.includes(bb)) return false;
   // усі слова коротшої назви мають бути в довшій; зайві слова — лише технічні («стерилізовані», «стакан»…)
   const [S, L] = A.size <= B.size ? [A, B] : [B, A];
-  if (S.size < 2) return false;
-  for (const w of S) if (!L.has(w)) return false;
-  for (const w of L) if (!S.has(w) && !XGEN.has(w)) return false;
+  const brand = new Set([...xBrand(a), ...xBrand(b)]);  // бренд один магазин пише, інший — ні («Roshen Lacmi» / «Lacmi»)
+  const core = [...S].filter((w) => !brand.has(w)).length;
+  if (core < 2) return false;
+  let noBrand = false;
+  for (const w of S) if (!L.has(w)) { if (!brand.has(w)) return false; noBrand = true; }
+  for (const w of L) if (!S.has(w) && brand.has(w)) noBrand = true;
+  if (noBrand && core < 3) return false;  // без бренду короткої назви («Томат черрі») замало, щоб бути певним
+  for (const w of L) if (!S.has(w) && !XGEN.has(w) && !brand.has(w)) return false;
   return true;
 }
 function sameIn(it, storeKey) {
