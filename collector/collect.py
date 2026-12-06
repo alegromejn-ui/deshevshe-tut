@@ -15,7 +15,7 @@ from datetime import date, datetime, timezone
 from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).parent))
-from categories import CATEGORIES, MAUDAU, MAUDAU_MAX_PAGES, NOT_FOOD, OTHER, ROZETKA, ROZETKA_PER_CAT, VARUS, AUCHAN  # noqa: E402
+from categories import CATEGORIES, MAUDAU, MAUDAU_MAX_PAGES, NONFOOD_GROUPS, NOT_FOOD, OTHER, ROZETKA, ROZETKA_PER_CAT, VARUS, AUCHAN  # noqa: E402
 
 UA = "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/130.0 Safari/537.36"
 OUT = Path(__file__).resolve().parent.parent / "data" / "prices.json"
@@ -60,11 +60,12 @@ def get(url, as_json=False, tries=3, cookie=None):
 
 
 # ---------- кількість і ціна за кг/л ----------
-QTY_RE = re.compile(r"(?:(\d+)\s*[*xх×]\s*)?(\d+(?:[.,]\d+)?)\s*(кг|г|гр|л|мл)(?![а-яіїє])", re.I)
+QTY_RE = re.compile(r"(?<![\d.,])(?<!\d-)(?<!\d–)(?:(\d+)\s*[*xх×]\s*)?(\d+(?:[.,]\d+)?)\s*(кг|г|гр|л|мл)(?![а-яіїє])", re.I)
+PCS_RE = re.compile(r"(?<![\d.,])(?:(\d+)\s*[*xх×]\s*)?(\d+)\s*(?:шт|рулон|пар\b|капсул|таблет|пакет|серветок)", re.I)
 
 
 def parse_qty(*texts):
-    """Повертає (кількість у кг або л, 'кг'|'л') або (None, None)."""
+    """Повертає (кількість у кг або л, 'кг'|'л'), для штучних товарів — (кількість, 'шт'), або (None, None)."""
     for t in texts:
         if not t:
             continue
@@ -79,6 +80,10 @@ def parse_qty(*texts):
         if unit == "мл":
             return val / 1000, "л"
         return val, unit
+    for t in texts:
+        m = PCS_RE.search(t or "")
+        if m and int(m.group(2)) > 0:
+            return float(int(m.group(2)) * (int(m.group(1)) if m.group(1) else 1)), "шт"
     return None, None
 
 
@@ -236,6 +241,14 @@ def collect_atb():
                 if m and int(m.group(1)) >= int(m.group(2)):
                     break
         print(f"  АТБ / {cat[1]}: {sum(1 for i in items if i['cat'] == cat[1])}")
+    for it in items:  # у АТБ птиця й свинина в одному розділі, насіння — разом із чипсами
+        low = it["name"].lower()
+        if it["cat"] == "Свинина, яловичина" and any(w in low for w in POULTRY):
+            it["cat"] = "М'ясо птиці"
+        elif it["cat"] == "Чипси, сухарики" and "насіння" in low:
+            it["cat"] = "Насіння, горішки"
+        elif it["cat"] == "Чипси, сухарики" and any(w in low for w in ("арахіс", "горіх", "фісташ", "мигдал", "кешью")):
+            it["cat"] = "Насіння, горішки"
     return items
 
 
@@ -454,10 +467,11 @@ def rozetka_ids(query, limit):
 def rozetka_item(gid, cat):
     q = urllib.parse.urlencode({"front-type": "xl", "country": "UA", "lang": "ua", "goodsId": gid})
     d = (get(f"{RZ_GOODS}?{q}", as_json=True) or {}).get("data") or {}
-    if d.get("sell_status") != "available" or d.get("is_markdown") or RZ_FOOD not in (d.get("mpath") or ""):
+    food = cat[0] not in NONFOOD_GROUPS
+    if d.get("sell_status") != "available" or d.get("is_markdown") or (food and RZ_FOOD not in (d.get("mpath") or "")):
         return None
     title = re.sub(r"\s*\([^)]*\d{6,}[^)]*\)\s*$", "", d.get("title") or "").strip()  # прибрати штрихкод у дужках
-    if any(k in title.lower() for k in NOT_FOOD):
+    if food and any(k in title.lower() for k in NOT_FOOD):
         return None
     img = ((d.get("images") or [{}])[0].get("medium") or {}).get("url")
     it = make_item("rozetka", cat, title, d.get("price"), d.get("old_price"), d.get("href"), img)
