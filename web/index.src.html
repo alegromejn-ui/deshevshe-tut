@@ -346,7 +346,15 @@ const BUILD = "__BUILD__";
 const $ = (id) => document.getElementById(id);
 const esc = (s) => String(s ?? "").replace(/[&<>"]/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" }[c]));
 const money = (n) => n == null ? "" : n.toLocaleString("uk-UA", { minimumFractionDigits: 2, maximumFractionDigits: 2 });
-const norm = (s) => s.toLowerCase().replace(/[’'`ʼ]/g, "").replace(/ё/g, "е");
+// магазини часто пишуть латинські літери замість схожих кириличних («Спіpаль», «Barillа») — зводимо слово до однієї абетки
+const L2C = { a: "а", e: "е", o: "о", p: "р", c: "с", x: "х", i: "і", y: "у", k: "к", m: "м", t: "т", h: "н", b: "в" };
+const C2L = Object.fromEntries(Object.entries(L2C).map(([l, c]) => [c, l]));
+const oneScript = (w) => {
+  const cyr = (w.match(/[а-яіїєґ]/g) || []).length, lat = (w.match(/[a-z]/g) || []).length;
+  if (!cyr || !lat) return w;
+  return cyr >= lat ? w.replace(/[a-z]/g, (ch) => L2C[ch] || ch) : w.replace(/[а-яіїєґ]/g, (ch) => C2L[ch] || ch);
+};
+const norm = (s) => s.toLowerCase().replace(/[’'`ʼ]/g, "").replace(/ё/g, "е").replace(/[a-zа-яіїєґ]+/g, oneScript);
 const disc = (it) => it.old ? Math.round((1 - it.price / it.old) * 100) : 0;
 const sName = (k) => DATA.stores[k].name;
 const logo = (k, cls = "") => LOGO[k] ? `<img class="logo ${cls}" src="${LOGO[k]}" alt="" width="20" height="20">` : `<span class="logo ${cls}" style="background:${STORE_COLOR[k]}"></span>`;
@@ -604,6 +612,11 @@ function extraWords(a, b) {
     return 0;
   }
   if (er === -1 || a.perKg !== b.perKg || a.group !== b.group) return -1;
+  // набір кількох штук і одна штука — різні товари; так само пиво/вино і їх безалкогольна версія
+  const multi = (x) => /\d\s*(шт\.?|пляш\S*|банк\S*)\s*[xх×*]|\b\d+\s*[xх×*]\s*\d|спайк|набір/i.test(norm(x.name));
+  if (multi(a) !== multi(b)) return -1;
+  const noAlc = (x) => /безалк|non[- ]?alc|0[.,]0\s*%/i.test(norm(x.name));
+  if (a.group === b.group && /алког|пиво/i.test(a.group) && noAlc(a) !== noAlc(b)) return -1;
   if (a._amt && b._amt) { const r = a._amt / b._amt; if (r < 0.97 || r > 1.03) return -1; }
   else if (!a.perKg && (a._amt || b._amt)) return -1;
   const A = xTokens(a), B = xTokens(b);
