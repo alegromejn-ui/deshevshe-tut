@@ -344,6 +344,21 @@ main { padding-bottom: calc(var(--tabbar) + env(safe-area-inset-bottom, 0px) + 4
 .kpis > *:active { transform: scale(.97); }
 .kpis b { font-size: 1.12rem; font-weight: 800; font-variant-numeric: tabular-nums; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .kpis span { font-size: .7rem; opacity: .88; line-height: 1.25; }
+.bcard { margin-top: 12px; display: grid; grid-template-columns: auto minmax(0, 1fr) auto; gap: 12px; align-items: center; padding: 14px; border-radius: 20px; background: var(--surface); border: 1px solid color-mix(in srgb, var(--accent) 35%, var(--line)); box-shadow: var(--shadow); color: inherit; text-decoration: none; }
+.bcard div { display: grid; gap: 2px; min-width: 0; }
+.bcard b { font-size: .92rem; }
+.bcard small { color: var(--muted); font-size: .78rem; }
+.bcard em { font-style: normal; font-weight: 800; color: var(--on-accent); background: var(--accent); padding: 6px 10px; border-radius: 12px; white-space: nowrap; font-variant-numeric: tabular-nums; }
+.bcard em.ok { background: var(--accent-soft); color: var(--accent); }
+.sdeals { display: grid; grid-template-columns: repeat(auto-fill, minmax(160px, 1fr)); gap: 8px; }
+.sdeals button { display: grid; grid-template-columns: auto minmax(0, 1fr); grid-template-areas: "l t" "l e"; column-gap: 10px; align-items: center; text-align: left; padding: 10px 12px; border-radius: 16px; background: var(--surface); border: 1px solid var(--line); box-shadow: var(--shadow); transition: transform .15s; }
+.sdeals button:active { transform: scale(.97); }
+.sdeals button:disabled { opacity: .5; }
+.sdeals .logo { grid-area: l; }
+.sdeals span { grid-area: t; display: grid; min-width: 0; }
+.sdeals b { font-size: .88rem; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.sdeals small { color: var(--muted); font-size: .74rem; font-variant-numeric: tabular-nums; }
+.sdeals em { grid-area: e; font-style: normal; font-weight: 800; font-size: .74rem; color: var(--deal); }
 .qcats { display: grid; grid-auto-flow: column; grid-template-rows: repeat(2, auto); grid-auto-columns: 76px; gap: 12px 8px; overflow-x: auto; scrollbar-width: none; padding-bottom: 4px; }
 .qcats::-webkit-scrollbar { display: none; }
 .qcats.cgrid { grid-auto-flow: row; grid-template-rows: none; grid-template-columns: repeat(auto-fill, minmax(76px, 1fr)); overflow: visible; gap: 14px 8px; }
@@ -1111,10 +1126,8 @@ function homeView() {
   const all = vis(ITEMS);
   const deals = all.filter((it) => it.old);
   const maxD = deals.reduce((m, it) => Math.max(m, disc(it) <= 80 ? disc(it) : 0), 0);
-  const h = new Date().getHours();
-  const hello = h < 5 ? "Доброї ночі" : h < 12 ? "Доброго ранку" : h < 18 ? "Добрий день" : "Добрий вечір";
   const lines = Object.entries(basket).map(([k, q]) => [BYKEY.get(k), q]).filter(([it]) => it);
-  let bsave = 0; if (lines.length) { const p = basketPlan(lines); bsave = p.asIs - p.optTotal; }
+  const bplan = lines.length ? basketPlan(lines) : null, bsave = bplan ? bplan.asIs - bplan.optTotal : 0;
   // категорії для швидкого переходу: найбільші, з іконками
   const drops = all.filter((it) => it.h && it.h.length > 1 && it.price < it.h[it.h.length - 2][1] * 0.97)
     .sort((a, b) => (!!b.sp - !!a.sp) || (a.price / a.h[a.h.length - 2][1]) - (b.price / b.h[b.h.length - 2][1])).slice(0, 16);
@@ -1125,14 +1138,13 @@ function homeView() {
   const staples = STAPLES.map((c) => { const l = (BYCAT.get(c) || []).filter(allowed).filter((it) => !it.perKg || c === "Овочі"); return l.length ? [c, l.reduce((m, it) => it.price < m.price ? it : m)] : null; }).filter(Boolean);
   return `<div class="view">
     ${staleNote()}
-    <section class="hero2">
-      <div class="hi"><small>${hello}!</small><h2>Порівнюю ціни в ${Object.values(DATA.stores).filter((x) => x.count > 0).length} магазинах</h2></div>
-      <div class="kpis">
-        <button type="button" data-cat="__deals"><b>${deals.length.toLocaleString("uk-UA")}</b><span>акцій сьогодні</span></button>
-        <button type="button" data-cat="__deals"><b>−${maxD}%</b><span>найбільша знижка</span></button>
-        <a href="#basket"><b>${bsave > 0.5 ? money(bsave) + " ₴" : lines.length ? "✓" : "—"}</b><span>${bsave > 0.5 ? "можна зекономити в кошику" : lines.length ? "кошик уже оптимальний" : "кошик порожній"}</span></a>
-      </div>
-    </section>
+    ${lines.length ? `<a class="bcard" href="#basket"><span class="multi">${[...new Set(lines.map((l) => l[0].store))].map((k) => logo(k, "lg")).join("")}</span>
+      <div><b>Кошик · ${lines.length} ${plural(lines.length, "товар", "товари", "товарів")} · ${money(bplan.asIs)} ₴</b><small>${bsave > 0.5 ? `Якщо купити кожен там, де дешевше, — ${money(bplan.optTotal)} ₴` : "Усе вже за найнижчою ціною"}</small></div>
+      ${bsave > 0.5 ? `<em>−${money(bsave)} ₴</em>` : `<em class="ok">✓</em>`}</a>` : ""}
+    <section class="sec"><div class="sec-h"><h2>Акції за магазинами</h2><button class="link" type="button" data-cat="__deals">Усі ${deals.length.toLocaleString("uk-UA")} →</button></div>
+      <div class="sdeals">${Object.keys(DATA.stores).filter((k) => DATA.stores[k].count > 0 && !state.off.has(k)).map((k) => { const d = deals.filter((it) => it.store === k);
+        const top = d.reduce((m, it) => Math.max(m, disc(it) <= 80 ? disc(it) : 0), 0);
+        return `<button type="button" data-cat="__deals:${k}" ${d.length ? "" : "disabled"}>${logo(k, "lg")}<span><b>${esc(sName(k))}</b><small>${d.length ? `${d.length.toLocaleString("uk-UA")} ${plural(d.length, "акція", "акції", "акцій")}` : "акцій немає"}</small></span>${top ? `<em>до −${top}%</em>` : ""}</button>`; }).join("")}</div></section>
     ${favDown.length ? rail("favdown", "💚 Обране подешевшало", favDown, `<a class="link" href="#favorites">Усе →</a>`) : ""}
     ${topMix.length ? rail("topdeals", "🔥 Найбільші знижки", topMix, `<button class="link" type="button" data-cat="__deals">Усі ${deals.length.toLocaleString("uk-UA")} →</button>`) : ""}
     ${drops.length ? rail("drops", "📉 Ціна щойно впала", drops) : ""}
