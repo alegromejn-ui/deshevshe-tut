@@ -113,6 +113,18 @@ main { padding-block: 6px calc(var(--tabbar) + env(safe-area-inset-bottom, 0px) 
 .rail { display: grid; grid-auto-flow: column; grid-auto-columns: 158px; gap: 10px; overflow-x: auto; scroll-snap-type: x mandatory; scrollbar-width: none; padding-bottom: 6px; min-width: 0; }
 .rail::-webkit-scrollbar { display: none; }
 .rail > * { scroll-snap-align: start; }
+.simw { display: flex; flex-direction: column; gap: 6px; min-width: 0; }
+.simw .linkb { justify-content: center; padding: 6px 12px; }
+.simw .linkb[aria-pressed="true"] { background: var(--accent-soft); color: var(--accent); border-color: var(--accent); }
+.same .srow { display: flex; align-items: center; gap: 10px; padding: 8px 0; border-top: 1px solid var(--line); }
+.same .srow:first-of-type { border-top: 0; }
+.same .sname { flex: 1; min-width: 0; display: flex; gap: 8px; align-items: flex-start; text-align: left; background: none; border: 0; padding: 0; color: inherit; font: inherit; cursor: pointer; }
+.same .sname small { color: var(--muted); }
+.lsearch { display: grid; gap: 6px; font-size: .84rem; color: var(--muted); margin-top: 6px; }
+.lsearch input { font: inherit; font-size: 16px; color: var(--ink, inherit); background: var(--bg, #fff); border: 1px solid var(--line); border-radius: 12px; padding: 9px 12px; width: 100%; box-sizing: border-box; }
+.same .linkb { flex: none; padding: 6px 12px; }
+.same .linkb[aria-pressed="true"] { background: var(--accent-soft); color: var(--accent); border-color: var(--accent); }
+.same .note { margin: 0; color: var(--muted); font-size: .86rem; }
 
 /* staples */
 .staples { display: grid; grid-template-columns: repeat(auto-fill, minmax(240px, 1fr)); gap: 8px; }
@@ -655,7 +667,31 @@ function bestIn(it, storeKey) {
   }
   return [best, be];
 }
+// ручні позначки «той самий / не той» (зберігаються на цьому пристрої)
+let LINKS = {};
+const pairKey = (a, b) => a < b ? a + "\n" + b : b + "\n" + a;
+const linkOf = (a, b) => LINKS[pairKey(a.key, b.key)] || 0;
+function manualOf(it) {
+  const out = [];
+  for (const [k, v] of Object.entries(LINKS)) if (v === 1) {
+    const [x, y] = k.split("\n");
+    const other = x === it.key ? y : y === it.key ? x : null;
+    const o = other && BYKEY.get(other);
+    if (o) out.push(o);
+  }
+  return out;
+}
+function setLink(a, b, v) { const k = pairKey(a.key, b.key); if (v) LINKS[k] = v; else delete LINKS[k]; store.set("links", LINKS); }
 function sameIn(it, storeKey) {
+  const man = manualOf(it);
+  const direct = man.filter((o) => o.store === storeKey).sort((x, y) => x.price - y.price)[0];
+  if (direct) return direct;
+  const o = autoSameIn(it, storeKey);
+  if (o && linkOf(it, o) !== -1) return o;
+  for (const m of man) { const v = autoSameIn(m, storeKey); if (v && v !== it && linkOf(it, v) !== -1) return v; }
+  return null;
+}
+function autoSameIn(it, storeKey) {
   const [o, e] = bestIn(it, storeKey);
   if (!o || e === 0) return o;
   // назви відрізняються формулюванням — беремо лише якщо й навпаки цей товар найкраще відповідає нашому (інакше це інший смак)
@@ -910,8 +946,44 @@ function chart(it) {
     <div class="cap"><span>${new Date(pts[0][0]).toLocaleDateString("uk-UA", { day: "numeric", month: "short" })}</span><span>мін ${money(lo)} · макс ${money(hi)} ₴</span><span>сьогодні</span></div></div>`;
 }
 
+function sameBlock(it) {
+  const rows = Object.keys(DATA.stores).filter((k) => k !== it.store && DATA.stores[k].count > 0).map((k) => [k, sameIn(it, k)]).filter(([, o]) => o);
+  return `<div class="panel same"><h3>Цей самий товар в інших магазинах</h3>
+    ${rows.length ? rows.map(([k, o]) => `<div class="srow"><button type="button" class="sname" data-open="${o.i}">${logo(k)}<span><b>${money(o.price)} ₴${o.perKg ? "/кг" : ""}</b> · ${esc(sName(k))}${sizeText(o) ? " · " + sizeText(o) : ""}<br><small>${esc(o.name)}</small></span></button><button type="button" class="chip" data-unlink="${o.i}" aria-label="Це інший товар">Не той</button></div>`).join("")
+      : `<p class="note">Поки не знайдено.</p>`}
+    <label class="lsearch"><span>Знайти в іншому магазині й позначити «Той самий»:</span>
+      <input id="linkq" type="search" autocomplete="off" value="${esc(state.linkQ ?? linkGuess(it))}"></label>
+    <div id="linkres">${linkResults(it)}</div>
+  </div>`;
+}
+// початковий запит: тип товару + бренд (латиницею чи з поля brand)
+function linkGuess(it) {
+  const words = it.name.replace(/[«»"“”()]/g, " ").split(/\s+/).filter((w) => w && !/\d/.test(w));
+  const lat = words.filter((w) => /^[A-Za-z][A-Za-z&.'-]+$/.test(w)).slice(0, 2);
+  return [words[0], ...(it.brand ? [it.brand] : lat.length ? lat : words.slice(1, 2))].join(" ");
+}
+// об'єм/вага словами: 0,5 л, 250 г — у Сільпо їх немає в назві
+function sizeText(o) {
+  if (o.perKg || !o._amt || !o.unit) return "";
+  const a = o._amt;
+  if (a < 1) return `${Math.round(a * 1000)} ${o.unit === "л" ? "мл" : "г"}`;
+  return `${String(Math.round(a * 100) / 100).replace(".", ",")} ${o.unit}`;
+}
+function linkResults(it) {
+  const q = state.linkQ ?? linkGuess(it);
+  if (fold(q).trim().length < 2) return "";
+  const near = (o) => it._amt && o._amt ? Math.abs(Math.log(o._amt / it._amt)) < 0.03 : it.perKg === o.perKg;
+  const list = search(q).list.filter((o) => o.store !== it.store && allowed(o)).sort((a, b) => near(b) - near(a)).slice(0, 15);
+  if (!list.length) return `<p class="note">Нічого не знайдено — спробуйте інші слова.</p>`;
+  return list.map((o) => { const on = sameIn(it, o.store) === o;
+    return `<div class="srow"><button type="button" class="sname" data-open="${o.i}">${logo(o.store)}<span><b>${money(o.price)} ₴${o.perKg ? "/кг" : ""}</b> · ${esc(sName(o.store))}${sizeText(o) ? " · " + sizeText(o) : ""}<br><small>${esc(o.name)}</small></span></button><button type="button" class="chip linkb" data-link="${o.i}" aria-pressed="${on}">${on ? "✓ Той самий" : "Той самий"}</button></div>`; }).join("");
+}
+function simCard(it, o) {
+  const on = o.store !== it.store && sameIn(it, o.store) === o;
+  return `<div class="simw">${card(o)}${o.store === it.store ? "" : `<button type="button" class="chip linkb" data-link="${o.i}" aria-pressed="${on}">${on ? "✓ Той самий" : "Той самий"}</button>`}</div>`;
+}
 function sheetHTML(it) {
-  const sims = similar(it, { limit: 12 });
+  const sims = similar(it, { limit: 20 });
   const cheaper = sims.filter((o) => o.price < it.price).length;
   return `<div class="scrim" data-close></div>
   <div class="sheet gutter" role="dialog" aria-modal="true" aria-label="${esc(it.name)}">
@@ -929,8 +1001,9 @@ function sheetHTML(it) {
         ${addCtl(it)}
         <button class="heart" style="position:static;box-shadow:none;border:1px solid var(--line)" type="button" data-fav="${it.i}" aria-pressed="${fav.has(it.key)}" aria-label="В обране"><svg width="18" height="18" viewBox="0 0 24 24" fill="${fav.has(it.key) ? "currentColor" : "none"}" stroke="currentColor" stroke-width="2"><path d="M12 20s-7-4.4-7-10a4 4 0 0 1 7-2.6A4 4 0 0 1 19 10c0 5.6-7 10-7 10z"/></svg></button>
       </div>
+      ${sameBlock(it)}
       ${chart(it)}
-      ${sims.length ? `<div><div class="sec-h"><h2 style="font-family:var(--font-display);font-weight:500;font-size:1rem">Схожі товари${cheaper ? ` · дешевше: ${cheaper}` : ""}</h2></div><div class="rail">${sims.map((o) => card(o)).join("")}</div></div>` : `<div class="panel"><h3>Схожі товари</h3><p style="margin:0;color:var(--muted);font-size:.86rem">Схожих товарів в інших магазинах не знайшлося.</p></div>`}
+      ${sims.length ? `<div><div class="sec-h"><h2 style="font-family:var(--font-display);font-weight:500;font-size:1rem">Схожі товари${cheaper ? ` · дешевше: ${cheaper}` : ""}</h2></div><div class="rail">${sims.map((o) => simCard(it, o)).join("")}</div></div>` : `<div class="panel"><h3>Схожі товари</h3><p style="margin:0;color:var(--muted);font-size:.86rem">Схожих товарів в інших магазинах не знайшлося.</p></div>`}
     </div>
   </div>`;
 }
@@ -969,7 +1042,7 @@ function renderSheet() {
   if (same) { sh.style.animation = "none"; root.querySelector(".scrim").style.animation = "none"; sh.scrollTop = scroll; }
   document.body.style.overflow = "hidden";
 }
-function openSheet(i) { state.sheet = i; renderSheet(); }
+function openSheet(i) { state.sheet = i; state.linkQ = null; renderSheet(); }
 function closeSheet() { state.sheet = null; $("sheetRoot").dataset.i = ""; renderSheet(); }
 
 function go(route) {
@@ -982,13 +1055,21 @@ function go(route) {
 
 /* ---------- events ---------- */
 document.addEventListener("click", (e) => {
-  const el = e.target.closest("[data-plan],[data-facet],[data-inc],[data-dec],[data-fav],[data-open],[data-np],[data-store],[data-cat],[data-back],[data-more],[data-close],[data-swap],[data-optimize],[data-clear],[data-scroll],[data-group],.tab");
+  const el = e.target.closest("[data-link],[data-unlink],[data-plan],[data-facet],[data-inc],[data-dec],[data-fav],[data-open],[data-np],[data-store],[data-cat],[data-back],[data-more],[data-close],[data-swap],[data-optimize],[data-clear],[data-scroll],[data-group],.tab");
   if (!el) return;
   const d = el.dataset;
   if (el.classList.contains("tab")) {
     e.preventDefault(); closeSheet();
     if (location.hash === "#" + d.tab) go(d.tab); else location.hash = d.tab;
     return;
+  }
+  if (d.link != null || d.unlink != null) {
+    const it = ITEMS[state.sheet], o = ITEMS[+(d.link ?? d.unlink)];
+    if (!it || !o) return;
+    const isSame = sameIn(it, o.store) === o;
+    if (d.link != null && !isSame) { setLink(it, o, 1); toast("Запам'ятав: це той самий товар"); }
+    else { setLink(it, o, -1); toast("Запам'ятав: це інший товар"); }
+    render(); return;
   }
   if (d.inc != null) { const it = ITEMS[+d.inc]; basket[it.key] = (basket[it.key] || 0) + 1; saveBasket(); if (basket[it.key] === 1) toast("Додано в кошик"); render(); return; }
   if (d.dec != null) { const it = ITEMS[+d.dec]; basket[it.key] = (basket[it.key] || 0) - 1; if (basket[it.key] <= 0) delete basket[it.key]; saveBasket(); render(); return; }
@@ -1025,6 +1106,12 @@ $("q").addEventListener("input", (e) => {
   clearTimeout(qt); $("clear").hidden = !e.target.value;
   qt = setTimeout(() => { state.q = e.target.value; state.shown = PAGE; render(); }, 220);
 });
+let lq;
+document.addEventListener("input", (e) => {
+  if (e.target.id !== "linkq") return;
+  clearTimeout(lq);
+  lq = setTimeout(() => { state.linkQ = e.target.value; const it = ITEMS[state.sheet]; const r = $("linkres"); if (it && r) r.innerHTML = linkResults(it); }, 250);
+});
 $("clear").addEventListener("click", () => { state.q = ""; $("q").value = ""; $("clear").hidden = true; render(); $("q").focus(); });
 window.addEventListener("scroll", () => $("appbar").classList.toggle("scrolled", window.scrollY > 4), { passive: true });
 window.addEventListener("hashchange", () => { closeSheet(); go(location.hash.slice(1)); });
@@ -1033,7 +1120,7 @@ window.addEventListener("hashchange", () => { closeSheet(); go(location.hash.sli
 (async function load() {
   const p = store.get("prefs4", null) || { ...store.get("prefs3", {}), deliveryOnly: false };
   state.deliveryOnly = false; state.off = new Set(p.off || []); state.sort = p.sort === "deal" ? "deal" : "price";
-  basket = store.get("basket", {}); fav = new Set(store.get("fav", []));
+  basket = store.get("basket", {}); fav = new Set(store.get("fav", [])); LINKS = store.get("links", {});
   state.route = ROUTES.includes(location.hash.slice(1)) ? location.hash.slice(1) : "home";
   let text = null;
   for (let a = 0; a < 3 && !text; a++) {
