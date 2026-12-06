@@ -491,7 +491,7 @@ def collect_rozetka():
             ids = []
             for qtext in queries:
                 ids += [i for i in rozetka_ids(qtext, ROZETKA_PER_CAT) if i not in seen and i not in ids]
-            ids = ids[:ROZETKA_PER_CAT * 2]
+            ids = ids[:ROZETKA_PER_CAT * 3 // 2]
             seen.update(ids)
             got = [it for it in ex.map(lambda g: rozetka_item(g, by_name[cat_name]), ids) if it][:ROZETKA_PER_CAT]
             items += got

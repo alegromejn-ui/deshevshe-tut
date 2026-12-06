@@ -20,7 +20,7 @@ concurrency:
 jobs:
   update:
     runs-on: ubuntu-latest
-    timeout-minutes: 120
+    timeout-minutes: 210
     environment:
       name: github-pages
       url: ${{ steps.deploy.outputs.page_url }}

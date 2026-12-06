@@ -10,6 +10,7 @@ import io
 import json
 import shutil
 import sys
+import time
 import urllib.request
 from concurrent.futures import ThreadPoolExecutor
 from pathlib import Path
@@ -35,10 +36,21 @@ def fetch(url):
     p = cache_path(url)
     if p.exists():
         return True
+    if not url.startswith("http"):
+        return False
+    raw = None
+    for i in range(4):  # сервери фото інколи відповідають 503 під навантаженням
+        try:
+            req = urllib.request.Request(url, headers={"User-Agent": UA})
+            with urllib.request.urlopen(req, timeout=30) as r:
+                raw = r.read()
+            break
+        except Exception as e:  # noqa: BLE001
+            if i == 3:
+                print(f"  ! {url}: {e}", file=sys.stderr)
+                return False
+            time.sleep(3 * (i + 1))
     try:
-        req = urllib.request.Request(url, headers={"User-Agent": UA})
-        with urllib.request.urlopen(req, timeout=30) as r:
-            raw = r.read()
         im = Image.open(io.BytesIO(raw))
         im = im.convert("RGBA")
         im.thumbnail((CELL, CELL), Image.LANCZOS)
@@ -58,7 +70,7 @@ def main():
     urls = sorted({i["img"] for i in items if i.get("img")})
     todo = [u for u in urls if not cache_path(u).exists()]
     print(f"Фото: {len(urls)}, завантажити нових: {len(todo)}")
-    with ThreadPoolExecutor(16) as ex:
+    with ThreadPoolExecutor(8) as ex:
         for n, _ in enumerate(ex.map(fetch, todo), 1):
             if n % 500 == 0:
                 print(f"  {n}/{len(todo)}")
