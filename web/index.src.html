@@ -90,6 +90,7 @@ main { padding-block: 6px calc(var(--tabbar) + env(safe-area-inset-bottom, 0px) 
 .facet > span { font-size: .72rem; font-weight: 800; letter-spacing: .04em; text-transform: uppercase; color: var(--muted); }
 .facet .chip small { font-weight: 600; opacity: .55; margin-left: 2px; }
 .chip:disabled { opacity: .45; cursor: not-allowed; }
+.chip.soft { background: var(--surface); }
 .logo { width: 20px; height: 20px; border-radius: 6px; flex: none; display: block; box-shadow: 0 0 0 1px var(--line); }
 .logo.lg { width: 26px; height: 26px; border-radius: 8px; }
 
@@ -1043,10 +1044,12 @@ function card(it, best = false) {
   </article>`;
 }
 function filters() {
-  const out = [];
+  // «Усі» увімкнено, поки нічого не вибрано; натиск на магазин — показати лише його, далі можна додавати інші
+  const all = !state.off.size;
+  const out = [`<button class="chip text" type="button" data-store="__all" aria-pressed="${all}">Усі магазини</button>`];
   for (const [k, s] of Object.entries(DATA.stores)) {
     const ready = s.count > 0;
-    out.push(`<button class="chip" type="button" data-store="${k}" aria-pressed="${ready && !state.off.has(k)}" ${ready ? "" : "disabled"}>${logo(k)}${esc(s.name)}${ready ? "" : " · скоро"}</button>`);
+    out.push(`<button class="chip${all ? " soft" : ""}" type="button" data-store="${k}" aria-pressed="${ready && !all && !state.off.has(k)}" ${ready ? "" : "disabled"}>${logo(k)}${esc(s.name)}${ready ? "" : " · скоро"}</button>`);
   }
   return `<div class="chips" role="group" aria-label="Магазини">${out.join("")}</div>`;
 }
@@ -1178,7 +1181,8 @@ function listView(title, list, back = true, cat = null, key = cat, hint = "") {
   for (const b of state.brands) pills.push(`<button class="pill" type="button" data-brand="${esc(b)}">${esc(b)} ✕</button>`);
   if (state.onlyDeals) pills.push(`<button class="pill" type="button" data-deals>Зі знижкою ✕</button>`);
   if (state.pmin != null || state.pmax != null) pills.push(`<button class="pill" type="button" data-pclear>${state.pmin ?? 0}–${state.pmax ?? "∞"} ₴ ✕</button>`);
-  const offN = Object.values(DATA.stores).filter((x) => x.count > 0).length - Object.keys(DATA.stores).filter((k) => DATA.stores[k].count > 0 && !state.off.has(k)).length;
+  const offN = state.off.size ? 1 : 0;
+  if (state.off.size) pills.unshift(`<button class="pill" type="button" data-store="__all">${esc(Object.keys(DATA.stores).filter((k) => DATA.stores[k].count > 0 && !state.off.has(k)).map(sName).join(", "))} ✕</button>`);
   return `<div class="view">
     <div class="crumbs">${back ? `<button class="round" type="button" data-back aria-label="Назад">←</button>` : ""}<div><h2>${cat && CAT_ICON[cat] ? `<span class="ci" aria-hidden="true">${CAT_ICON[cat]}</span>` : ""}${esc(title)}</h2>${hint}</div></div>
     ${sub}
@@ -1490,7 +1494,16 @@ document.addEventListener("click", (e) => {
   if (d.np != null) { state.deliveryOnly = !state.deliveryOnly; state.shown = PAGE; savePrefs(); render(); return; }
   if (d.plan != null) { state.planOpen = state.planOpen === d.plan ? null : d.plan; render(); return; }
   if (d.facet != null) { const i = +d.facet; const f = state.fsel[i] || (state.fsel[i] = new Set()); f.has(d.val) ? f.delete(d.val) : f.add(d.val); state.shown = PAGE; render(); return; }
-  if (d.store) { state.off.has(d.store) ? state.off.delete(d.store) : state.off.add(d.store); state.shown = PAGE; savePrefs(); render(); return; }
+  if (d.store) {
+    const keys = Object.keys(DATA.stores).filter((k) => DATA.stores[k].count > 0);
+    if (d.store === "__all") state.off.clear();
+    else if (!state.off.size) state.off = new Set(keys.filter((k) => k !== d.store));
+    else {
+      state.off.has(d.store) ? state.off.delete(d.store) : state.off.add(d.store);
+      if (keys.every((k) => state.off.has(k))) state.off.clear();
+    }
+    state.shown = PAGE; savePrefs(); render(); return;
+  }
   if (d.cat) { state.fcat = null; state.fromHome = state.route === "home" && !state.q; state.route = "catalog"; state.cat = d.cat; state.shown = PAGE; if (location.hash !== "#catalog") history.replaceState(null, "", "#catalog"); closeSheet(); vt(() => { render(); window.scrollTo({ top: 0 }); }); return; }
   if (d.group != null) { state.group = d.group; state.cat = null; vt(() => { render(); window.scrollTo({ top: 0 }); }); return; }
   if (d.back != null && state.cat && state.fromHome) { state.fromHome = false; history.replaceState(null, "", "#home"); go("home"); return; }
