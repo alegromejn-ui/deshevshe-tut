@@ -345,6 +345,8 @@ main { padding-bottom: calc(var(--tabbar) + env(safe-area-inset-bottom, 0px) + 4
 .kpis span { font-size: .7rem; opacity: .88; line-height: 1.25; }
 .qcats { display: grid; grid-auto-flow: column; grid-template-rows: repeat(2, auto); grid-auto-columns: 76px; gap: 12px 8px; overflow-x: auto; scrollbar-width: none; padding-bottom: 4px; }
 .qcats::-webkit-scrollbar { display: none; }
+.qcats.cgrid { grid-auto-flow: row; grid-template-rows: none; grid-template-columns: repeat(auto-fill, minmax(76px, 1fr)); overflow: visible; gap: 14px 8px; }
+.gcount { color: var(--muted); font-weight: 700; font-size: .78rem; font-variant-numeric: tabular-nums; }
 .qcats button { display: grid; justify-items: center; gap: 6px; min-width: 0; }
 .qcats button span { width: 60px; height: 60px; border-radius: 20px; display: grid; place-items: center; font-size: 1.7rem; background: var(--surface); border: 1px solid var(--line); box-shadow: var(--shadow); transition: transform .15s var(--ease); }
 .qcats button:active span { transform: scale(.92); }
@@ -1059,7 +1061,7 @@ function rail(id, title, items, link) {
 /* ---------- views ---------- */
 const GROUP_ICON = { "Бакалія": "🍝", "Молочне та яйця": "🥛", "М'ясо та риба": "🥩", "Овочі та фрукти": "🥕", "Хліб та солодощі": "🥖", "Напої": "☕", "Заморожене": "🧊", "Снеки": "🍿", "Алкоголь": "🍷", "Інше": "🛍️" };
 const CAT_ICON = { "Макаронні вироби": "🍝", "Крупи": "🌾", "Каші та сухі сніданки": "🥣", "Борошно": "🌾", "Сіль, цукор": "🧂", "Олія та оцет": "🫒", "Консервація": "🥫", "Варення, мед": "🍯", "Швидкого приготування": "🍜", "Соуси, кетчупи, майонез": "🥫", "Спеції, все для випічки": "🧁",
-  "Молоко, вершки": "🥛", "Кисломолочні напої": "🥛", "Сир кисломолочний, сирки": "🧀", "Сметана": "🥄", "Йогурти, десерти": "🍮", "Масло, маргарин": "🧈", "Яйця": "🥚", "Сири": "🧀",
+  "Молоко, вершки": "🥛", "Кисломолочні напої": "🍶", "Сир кисломолочний, сирки": "🥣", "Сметана": "🥄", "Йогурти, десерти": "🍮", "Масло, маргарин": "🧈", "Яйця": "🥚", "Сири": "🧀",
   "М'ясо птиці": "🍗", "Свинина, яловичина": "🥩", "Фарш, напівфабрикати": "🍖", "Ковбаси": "🌭", "Сосиски, сардельки": "🌭", "Сало": "🥓", "Риба": "🐟", "Крабові палички": "🦀",
   "Овочі": "🥕", "Фрукти, ягоди": "🍎", "Зелень, гриби": "🍄", "Горіхи, сухофрукти": "🥜", "Соління": "🥒",
   "Хліб, батон": "🍞", "Випічка": "🥐", "Хлібці, сушки": "🥨", "Печиво, вафлі": "🍪", "Шоколад, цукерки": "🍫", "Торти, тістечка": "🍰",
@@ -1098,7 +1100,8 @@ function catalogHome() {
   return `<div class="view">
     <div class="sec" style="margin-top:12px">${filters()}</div>
     <button class="promo" type="button" data-cat="__deals"><div><b>Усі акції</b><span>${deals.length.toLocaleString("uk-UA")} товарів зі знижкою в ${new Set(deals.map((d) => d.store)).size} магазинах</span></div><span class="pct">−${maxD}%</span></button>
-    <div class="tiles" style="margin-top:14px">${groups.map(gtile).join("")}</div>
+    ${groups.map((g) => `<section class="sec"><div class="sec-h"><h2>${GROUP_ICON[g.g] || ""} ${esc(g.g)}</h2><small class="gcount">${g.cats.reduce((n, c) => n + byCat[c].length, 0).toLocaleString("uk-UA")}</small></div>
+      <div class="qcats cgrid">${g.cats.map((c) => `<button type="button" data-cat="${esc(c)}"><span aria-hidden="true">${CAT_ICON[c] || "🛒"}</span><small>${esc(c)}</small></button>`).join("")}</div></section>`).join("")}
   </div>`;
 }
 function homeView() {
@@ -1110,8 +1113,6 @@ function homeView() {
   const lines = Object.entries(basket).map(([k, q]) => [BYKEY.get(k), q]).filter(([it]) => it);
   let bsave = 0; if (lines.length) { const p = basketPlan(lines); bsave = p.asIs - p.optTotal; }
   // категорії для швидкого переходу: найбільші, з іконками
-  const byCat = new Map(); for (const it of all) byCat.set(it.cat, (byCat.get(it.cat) || 0) + 1);
-  const quick = [...byCat].filter(([c]) => c !== "Інше").sort((a, b) => b[1] - a[1]).slice(0, 16).map(([c]) => c);
   const drops = all.filter((it) => it.h && it.h.length > 1 && it.price < it.h[it.h.length - 2][1] * 0.97)
     .sort((a, b) => (!!b.sp - !!a.sp) || (a.price / a.h[a.h.length - 2][1]) - (b.price / b.h[b.h.length - 2][1])).slice(0, 16);
   const favDown = all.filter((it) => fav.has(it.key) && it.h && it.h.length > 1 && it.price < it.h[it.h.length - 2][1]);
@@ -1129,8 +1130,6 @@ function homeView() {
         <a href="#basket"><b>${bsave > 0.5 ? money(bsave) + " ₴" : lines.length ? "✓" : "—"}</b><span>${bsave > 0.5 ? "можна зекономити в кошику" : lines.length ? "кошик уже оптимальний" : "кошик порожній"}</span></a>
       </div>
     </section>
-    <section class="sec"><div class="sec-h"><h2>Категорії</h2><a class="link" href="#catalog">Усі →</a></div>
-      <div class="qcats">${quick.map((c) => `<button type="button" data-cat="${esc(c)}"><span aria-hidden="true">${CAT_ICON[c] || "🛒"}</span><small>${esc(c)}</small></button>`).join("")}</div></section>
     ${favDown.length ? rail("favdown", "💚 Обране подешевшало", favDown, `<a class="link" href="#favorites">Усе →</a>`) : ""}
     ${topMix.length ? rail("topdeals", "🔥 Найбільші знижки", topMix, `<button class="link" type="button" data-cat="__deals">Усі ${deals.length.toLocaleString("uk-UA")} →</button>`) : ""}
     ${drops.length ? rail("drops", "📉 Ціна щойно впала", drops) : ""}
