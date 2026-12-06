@@ -311,11 +311,16 @@ def maudau_slug(slug, cat_name, by_name):
             elif slug == "vyno" and "вермут" in title.lower():
                 c = by_name["Вермути"]
             img = (p.get("main_photo_sized_urls") or {}).get("md")
+            code = re.search(r"\s*\(\s*(\d{8,14})\s*\)", title)  # деякі продавці пишуть штрихкод у назві
+            if code:
+                title = (title[:code.start()] + title[code.end():]).strip()
             it = make_item("maudau", c, title, o["price"] / 100, (o.get("old_price") or 0) / 100,
                            f"https://maudau.com.ua/product/{p['slug']}", img)
             if it:
                 if (p.get("brand") or {}).get("title"):
                     it["brand"] = p["brand"]["title"]
+                if code and eans(code.group(1)):
+                    it["ean"] = eans(code.group(1))
                 out.append(it)
         if len(d) < 48:
             break
