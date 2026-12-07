@@ -206,6 +206,8 @@ ATB_CARD = re.compile(r'<article class="\s*catalog-item.*?</article>', re.S)
 def parse_atb_page(page_html, cat):
     out = []
     for c in ATB_CARD.findall(page_html):
+        if "catalog-item--not-available" in c[:300]:  # «Немає в наявності» у магазині в Жашкові
+            continue
         m = re.search(r'catalog-item__title[^>]*>\s*<a href="([^"]+)">([^<]+)', c)
         p = re.search(r'<data value="([\d.]+)" class="product-price__top"', c)
         if not m or not p:
