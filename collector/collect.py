@@ -373,6 +373,8 @@ def varus_cat(cid, cat):
         for h in hits:
             r = h.get("sqpp_data_region_default") or {}
             name = (h.get("name") or "").strip()
+            if not (r.get("availability") or {}).get("shipping"):  # лише те, що Varus відправляє Новою поштою
+                continue
             if not r.get("in_stock") or not r.get("price") or h.get("packingtype") or h.get("markdown_id") or "уцінка" in name.lower():
                 continue
             price, old = r["price"], None
