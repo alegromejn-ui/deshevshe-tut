@@ -506,6 +506,73 @@ button.link { padding: 0 2px; white-space: nowrap; }
 @media (max-width: 420px) {
   .seg button { padding: 7px 10px; }
 }
+/* ================= комп'ютерна версія (широкий екран) ================= */
+.sbrand { display: none; }
+@media (min-width: 1024px) {
+  :root { --side: 232px; }
+  body { padding-left: var(--side); }
+  body::before { display: none; }
+  .inner { max-width: 1240px; }
+  /* бічна панель замість нижньої */
+  .tabbar { top: 0; bottom: 0; left: 0; right: auto; width: var(--side); max-width: none; margin: 0; border: 0; border-right: 1px solid var(--line); border-radius: 0; box-shadow: none; padding: 18px 14px; background: var(--surface); backdrop-filter: none; -webkit-backdrop-filter: none; }
+  .tabbar .inner { display: flex; flex-direction: column; gap: 4px; height: auto; max-width: none; }
+  .sbrand { display: flex; align-items: center; gap: 10px; margin: 2px 6px 22px; font-family: var(--font-display); font-weight: 700; font-size: 1.12rem; letter-spacing: -.02em; color: var(--fg); text-decoration: none; white-space: nowrap; }
+  .sbrand i { width: 32px; height: 32px; border-radius: 10px; display: grid; place-items: center; font-style: normal; font-size: 1rem; color: var(--on-accent); background: linear-gradient(135deg, var(--accent), var(--accent-2)); box-shadow: 0 6px 14px -6px var(--accent); }
+  .tab { display: flex; align-items: center; justify-content: flex-start; gap: 12px; padding: 10px 12px; border-radius: 14px; font-size: .94rem; font-weight: 700; color: var(--muted); transition: background .15s, color .15s; }
+  .tab svg { width: 22px; height: 22px; padding: 0; border-radius: 0; background: none !important; transform: none !important; flex: none; }
+  .tab:hover { background: var(--surface-2); color: var(--fg); }
+  .tab[aria-current="page"] { background: var(--accent-soft); color: var(--accent); }
+  .tab .cnt { position: static; margin-left: auto; box-shadow: none; }
+  /* верхня панель: пошук і статус в один рядок */
+  .appbar .brand h1 { display: none; }
+  .appbar .inner { grid-template-columns: minmax(0, 1fr) auto; align-items: center; gap: 16px; padding-block: 14px; }
+  .appbar .brand { order: 2; }
+  .appbar .search { order: 1; }
+  .suggest { right: auto; width: min(720px, 100%); }
+  main { padding-bottom: 48px; }
+  .toast { left: calc(50% + var(--side) / 2); bottom: 28px; }
+  /* сітки ширші */
+  .grid { grid-template-columns: repeat(auto-fill, minmax(196px, 1fr)); gap: 14px; }
+  .rail { grid-auto-columns: 196px; gap: 14px; }
+  .sdeals { grid-template-columns: repeat(auto-fill, minmax(220px, 1fr)); gap: 12px; }
+  .tiles { grid-template-columns: repeat(auto-fill, minmax(200px, 1fr)); gap: 14px; }
+  .qcats.cgrid { grid-template-columns: repeat(auto-fill, minmax(96px, 1fr)); }
+  .qcats { grid-auto-columns: 92px; }
+  .cats-grid { grid-template-columns: repeat(auto-fill, minmax(190px, 1fr)); gap: 16px; }
+  .subs, .toolbar { margin-left: 0; margin-right: 0; padding-left: 0; padding-right: 0; }
+  .subs { flex-wrap: wrap; overflow: visible; }
+  .sec { margin-top: 30px; }
+  .rail { scrollbar-width: thin; scrollbar-color: var(--line) transparent; padding-bottom: 10px; }
+  .rail::-webkit-scrollbar { display: block; height: 8px; }
+  .rail::-webkit-scrollbar-thumb { background: var(--line); border-radius: 4px; }
+  .empty span { max-width: 520px; }
+  /* кошик: товари зліва, розрахунок справа */
+  .bview { display: grid; grid-template-columns: minmax(0, 1fr) 400px; column-gap: 24px; row-gap: 0; align-items: start; }
+  .bview > * { grid-column: 1 / -1; }
+  .bview > .bgroup, .bview > div:last-child { grid-column: 1; }
+  .bview > .plan { grid-column: 2; grid-row: 3 / span 40; position: sticky; top: calc(var(--bar-h, 90px) + 12px); margin-top: 16px; }
+  .bview > .chips { margin-bottom: 0; }
+  /* наведення мишею */
+  .card:hover, .tile:hover, .sdeals button:not(:disabled):hover, .staple:hover { transform: translateY(-2px); box-shadow: 0 2px 4px rgba(17, 26, 20, .05), 0 14px 32px -10px rgba(17, 26, 20, .22); }
+  .card, .tile, .sdeals button, .staple { transition: transform .15s var(--ease), box-shadow .15s var(--ease); }
+  .qcats button:hover span { transform: translateY(-2px); border-color: var(--accent); }
+  .chip:hover, .sub:hover, .gtab:hover { border-color: var(--accent); }
+  .add:hover { filter: brightness(1.1); }
+  /* картка товару, фільтри, налаштування — вікно посередині */
+  .sheet { top: 0; bottom: 0; left: var(--side); right: 0; margin: auto; width: min(760px, calc(100vw - var(--side) - 64px)); height: fit-content; max-height: calc(100vh - 64px); border-radius: 28px; padding: 22px 28px 0; animation: dlg .22s var(--ease); }
+  .sheet .inner { max-width: none; padding-top: 0; }
+  .grab { display: none; }
+  .close { top: 18px; right: 20px; }
+  .psheet .inner { padding-bottom: 0; grid-template-columns: 260px minmax(0, 1fr); column-gap: 28px; }
+  .psheet .inner > * { grid-column: 1 / -1; }
+  .psheet .pimg { grid-column: 1; grid-row: 1 / span 1; width: 100%; margin: 0; }
+  .psheet .ptitle { grid-column: 2; grid-row: 1; align-self: center; padding-right: 40px; }
+  .psheet .ptitle h2 { font-size: 1.3rem; }
+  .pbar { position: sticky; bottom: 0; left: auto; right: auto; margin: 0 -28px; padding: 14px 28px; border-radius: 0 0 28px 28px; }
+  .fs-foot { bottom: 0; margin-bottom: 0; padding-bottom: 18px; }
+  .sheet:not(.psheet):not(.fsheet) { padding-bottom: 24px; }
+}
+@keyframes dlg { from { opacity: 0; transform: translateY(10px) scale(.98); } }
 @media (prefers-reduced-motion: reduce) {
   *, *::before, *::after { animation: none !important; transition: none !important; scroll-behavior: auto !important; }
 }
@@ -532,6 +599,7 @@ button.link { padding: 0 2px; white-space: nowrap; }
 
 <nav class="tabbar gutter" aria-label="Розділи">
   <div class="inner">
+    <a class="sbrand" href="#home" aria-hidden="true" tabindex="-1"><i>₴</i>Дешевше тут</a>
     <a class="tab" href="#home" data-tab="home"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round"><path d="M3 11 12 4l9 7"/><path d="M5 10v9a1 1 0 0 0 1 1h4v-6h4v6h4a1 1 0 0 0 1-1v-9"/></svg>Головна</a>
     <a class="tab" href="#catalog" data-tab="catalog"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="3" y="3" width="7" height="7" rx="2"/><rect x="14" y="3" width="7" height="7" rx="2"/><rect x="3" y="14" width="7" height="7" rx="2"/><rect x="14" y="14" width="7" height="7" rx="2"/></svg>Категорії</a>
     <a class="tab" href="#catalogs" data-tab="catalogs"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round"><path d="M4 5.5C6.5 4 9.5 4 12 6c2.5-2 5.5-2 8-.5V19c-2.5-1.5-5.5-1.5-8 .5-2.5-2-5.5-2-8-.5z"/><path d="M12 6v13.5"/></svg>Каталоги</a>
@@ -1267,7 +1335,7 @@ function basketView() {
   const groups = {};
   for (const l of lines) (groups[l[0].store] = groups[l[0].store] || []).push(l);
   const optByKey = new Map(p.optimal.map(([it, , b]) => [it.key, b]));
-  return `<div class="view">
+  return `<div class="view bview">
     <div class="crumbs"><h2>Розумний кошик</h2></div>
     ${filters()}
     <section class="plan">
