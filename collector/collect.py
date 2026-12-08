@@ -357,21 +357,30 @@ def collect_maudau():
 
 
 # ---------- Varus ----------
-VARUS_FIELDS = "name,sku,url_path,forNewPost,sqpp_data_region_default,brand_data.name,packingtype,fv_image_timestamp,markdown_id,barCode"
+VARUS_FIELDS = "name,sku,url_path,brand_data.name,packingtype,fv_image_timestamp,markdown_id,barCode"
+# Замовлення Новою поштою у Жашків Varus збирає в одному магазині — беремо наявність і ціни саме з нього
+VARUS_NP_POINT = (49.2453, 30.1150)  # Жашків
+VARUS_NP_SHOP = 130700               # Варус-530, Київ (якщо Varus не відповість)
 
 
-def varus_cat(cid, cat):
-    out, today = [], time.strftime("%Y-%m-%d")
+def varus_np_shop():
+    d = get("https://varus.ua/api/ext/tms/deliveryTypesByLocation/%s/%s" % VARUS_NP_POINT, as_json=True) or {}
+    sid = ((d.get("result") or {}).get("delivery_nova") or {}).get("id")
+    print(f"  Varus: магазин для Нової пошти — {sid or VARUS_NP_SHOP}")
+    return sid or VARUS_NP_SHOP
+
+
+def varus_cat(cid, cat, shop):
+    out, today, key = [], time.strftime("%Y-%m-%d"), f"sqpp_data_{shop}"
     flt = [{"attribute": "category_ids", "value": {"eq": cid}, "scope": "default"},
-           {"attribute": "sqpp_data_region_default.in_stock", "value": {"eq": True}, "scope": "default"},
-           {"attribute": "forNewPost", "value": {"eq": 1}, "scope": "default"}]
+           {"attribute": f"{key}.in_stock", "value": {"eq": True}, "scope": "default"}]
     req = json.dumps({"_availableFilters": [], "_appliedFilters": flt, "_appliedSort": [], "_searchText": ""})
     for frm in range(0, 5000, 500):
-        q = urllib.parse.urlencode({"_source_include": VARUS_FIELDS, "from": frm, "size": 500, "request_format": "search-query",
+        q = urllib.parse.urlencode({"_source_include": f"{VARUS_FIELDS},{key}", "from": frm, "size": 500, "request_format": "search-query",
                                     "response_format": "compact", "sort": "", "request": req})
         hits = (get(f"{VARUS_API}?{q}", as_json=True) or {}).get("hits") or []
         for h in hits:
-            r = h.get("sqpp_data_region_default") or {}
+            r = h.get(key) or {}
             name = (h.get("name") or "").strip()
             if not (r.get("availability") or {}).get("shipping"):  # лише те, що Varus відправляє Новою поштою
                 continue
@@ -397,9 +406,9 @@ def varus_cat(cid, cat):
 def collect_varus():
     from concurrent.futures import ThreadPoolExecutor
     by_name = {c[1]: c for c in CATEGORIES}
-    items, seen = [], set()
+    items, seen, shop = [], set(), varus_np_shop()
     with ThreadPoolExecutor(4) as ex:
-        results = ex.map(lambda kv: varus_cat(kv[0], by_name[kv[1]]), VARUS.items())
+        results = ex.map(lambda kv: varus_cat(kv[0], by_name[kv[1]], shop), VARUS.items())
         for (cid, cat_name), got in zip(VARUS.items(), results):
             new = [i for i in got if i["url"] not in seen]
             seen.update(i["url"] for i in new)
